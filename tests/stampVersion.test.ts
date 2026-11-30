@@ -2,11 +2,12 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import process from 'node:process';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 // The release workflow runs scripts/stamp-version.mjs on the runner before the
 // build, so the tag alone sets the shipped version (TC-S52-T1).
-const script = resolve(__dirname, '../scripts/stamp-version.mjs');
+const script = resolve(import.meta.dirname, '../scripts/stamp-version.mjs');
 
 let dir: string;
 
@@ -15,7 +16,7 @@ const write = (name: string, value: unknown) =>
 const read = (name: string) => JSON.parse(readFileSync(join(dir, name), 'utf8')) as Record<string, unknown>;
 
 function stamp(tag: string | undefined) {
-	const env: NodeJS.ProcessEnv = { ...process.env, GITHUB_OUTPUT: join(dir, 'output') };
+	const env: Record<string, string | undefined> = { ...process.env, GITHUB_OUTPUT: join(dir, 'output') };
 	delete env.RELEASE_TAG;
 	if (tag !== undefined) env.RELEASE_TAG = tag;
 	return spawnSync(process.execPath, [script], { cwd: dir, env, encoding: 'utf8' });
@@ -89,7 +90,7 @@ describe('stamp-version', () => {
 	});
 
 	it('stamps without GITHUB_OUTPUT, as on a local run', () => {
-		const env: NodeJS.ProcessEnv = { ...process.env, RELEASE_TAG: '1.2.3' };
+		const env: Record<string, string | undefined> = { ...process.env, RELEASE_TAG: '1.2.3' };
 		delete env.GITHUB_OUTPUT;
 		const result = spawnSync(process.execPath, [script], { cwd: dir, env, encoding: 'utf8' });
 
