@@ -71,6 +71,9 @@ describe('stamp-version', () => {
 		['a leading v', 'v1.2.3'],
 		['a missing patch number', '1.2'],
 		['a leading zero', '01.2.3'],
+		['a leading zero in the minor number', '1.02.3'],
+		['a leading zero in the patch number', '1.2.03'],
+		['a suffix starting with a dot', '1.2.3-.x'],
 		['an empty suffix', '1.2.3-'],
 		['shell text', '1.2.3$(touch pwned)'],
 		['a branch name', 'main'],
@@ -83,6 +86,15 @@ describe('stamp-version', () => {
 		expect(read('manifest.json').version).toBe('1.0.0');
 		expect(read('package.json').version).toBe('1.0.0');
 		expect(read('versions.json')).toEqual({ '1.0.0': '1.11.4' });
+	});
+
+	it('stamps without GITHUB_OUTPUT, as on a local run', () => {
+		const env: NodeJS.ProcessEnv = { ...process.env, RELEASE_TAG: '1.2.3' };
+		delete env.GITHUB_OUTPUT;
+		const result = spawnSync(process.execPath, [script], { cwd: dir, env, encoding: 'utf8' });
+
+		expect(result.status).toBe(0);
+		expect(read('manifest.json').version).toBe('1.2.3');
 	});
 
 	it('refuses to run without a tag', () => {

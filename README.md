@@ -330,7 +330,8 @@ workflow writes the tag's version into `manifest.json`, `package.json` and
 attests build provenance, and opens a **draft** release tagged with the version,
 with `main.js`, `manifest.json`, and `styles.css` attached as assets. Both
 `main.js` and the attached `manifest.json` report the tag's version. If a release
-with that tag already exists, the workflow stops there.
+with that tag already exists, the workflow stops there. To run it by hand, pick
+the tag, not a branch, under **Use workflow from**.
 
 Publish that draft to finish the release. Obsidian learns of an update from the
 `manifest.json` on `main`, so publishing a release that is not a pre-release
