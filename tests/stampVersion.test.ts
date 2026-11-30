@@ -1,0 +1,94 @@
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+// The release workflow runs scripts/stamp-version.mjs on the runner before the
+// build, so the tag alone sets the shipped version (TC-S52-T1).
+const script = resolve(__dirname, '../scripts/stamp-version.mjs');
+
+let dir: string;
+
+const write = (name: string, value: unknown) =>
+	writeFileSync(join(dir, name), `${JSON.stringify(value, null, '\t')}\n`);
+const read = (name: string) => JSON.parse(readFileSync(join(dir, name), 'utf8')) as Record<string, unknown>;
+
+function stamp(tag: string | undefined) {
+	const env: NodeJS.ProcessEnv = { ...process.env, GITHUB_OUTPUT: join(dir, 'output') };
+	delete env.RELEASE_TAG;
+	if (tag !== undefined) env.RELEASE_TAG = tag;
+	return spawnSync(process.execPath, [script], { cwd: dir, env, encoding: 'utf8' });
+}
+
+beforeEach(() => {
+	dir = mkdtempSync(join(tmpdir(), 'stamp-version-'));
+	write('manifest.json', { id: 'tome-connector', version: '1.0.0', minAppVersion: '1.11.4' });
+	write('package.json', { name: 'tome-connector', version: '1.0.0' });
+	write('versions.json', { '1.0.0': '1.11.4' });
+});
+
+afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+describe('stamp-version', () => {
+	it('turns tag 1.2.3 into version 1.2.3 in manifest.json and package.json', () => {
+		const result = stamp('1.2.3');
+
+		expect(result.status).toBe(0);
+		expect(read('manifest.json')).toEqual({ id: 'tome-connector', version: '1.2.3', minAppVersion: '1.11.4' });
+		expect(read('package.json').version).toBe('1.2.3');
+	});
+
+	it('maps the new version to the manifest minAppVersion in versions.json', () => {
+		stamp('1.2.3');
+
+		expect(read('versions.json')).toEqual({ '1.0.0': '1.11.4', '1.2.3': '1.11.4' });
+	});
+
+	it('keeps the tab-indented layout the repo files use', () => {
+		stamp('1.2.3');
+
+		expect(readFileSync(join(dir, 'manifest.json'), 'utf8')).toBe(
+			'{\n\t"id": "tome-connector",\n\t"version": "1.2.3",\n\t"minAppVersion": "1.11.4"\n}\n',
+		);
+	});
+
+	it('reports the version and that a plain tag is no pre-release', () => {
+		stamp('1.2.3');
+
+		expect(readFileSync(join(dir, 'output'), 'utf8')).toBe('version=1.2.3\nprerelease=false\n');
+	});
+
+	it('stamps a suffixed tag whole and marks it a pre-release', () => {
+		const result = stamp('1.2.3-beta.1');
+
+		expect(result.status).toBe(0);
+		expect(read('manifest.json').version).toBe('1.2.3-beta.1');
+		expect(readFileSync(join(dir, 'output'), 'utf8')).toBe('version=1.2.3-beta.1\nprerelease=true\n');
+	});
+
+	it.each([
+		['a leading v', 'v1.2.3'],
+		['a missing patch number', '1.2'],
+		['a leading zero', '01.2.3'],
+		['an empty suffix', '1.2.3-'],
+		['shell text', '1.2.3$(touch pwned)'],
+		['a branch name', 'main'],
+		['an empty tag', ''],
+	])('refuses a tag with %s and leaves the files alone', (_, tag) => {
+		const result = stamp(tag);
+
+		expect(result.status).toBe(1);
+		expect(result.stderr).toContain('is not a release tag: push a tag such as 1.2.3');
+		expect(read('manifest.json').version).toBe('1.0.0');
+		expect(read('package.json').version).toBe('1.0.0');
+		expect(read('versions.json')).toEqual({ '1.0.0': '1.11.4' });
+	});
+
+	it('refuses to run without a tag', () => {
+		const result = stamp(undefined);
+
+		expect(result.status).toBe(1);
+		expect(read('manifest.json').version).toBe('1.0.0');
+	});
+});

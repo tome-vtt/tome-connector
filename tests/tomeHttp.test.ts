@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-// The version every request reports, from the manifest a release bumps.
+// The version every request reports, from the manifest the release tag stamps.
 import { version as manifestVersion } from '../manifest.json';
 import { describeReport, runBulkSend } from '../src/bulkSend';
 import { TOME_ROUTES } from '../src/routes';
