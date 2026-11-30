@@ -203,6 +203,24 @@ describe.each(['ttrpg-cli/', ''])('scanCompendium on a book folder (tag prefix "
 
 		expect([...source.reads].sort()).toEqual(source.paths().sort());
 	});
+
+	it('reports progress through the folder, then across the vault for the book', async () => {
+		const progress: [number, number][] = [];
+		await scanCompendium(twoBookVault(prefix), bookFolder('players-handbook-2024'), (done, total) =>
+			progress.push([done, total]),
+		);
+
+		expect(progress).toEqual([
+			[1, 2],
+			[2, 2],
+			[1, 6],
+			[2, 6],
+			[3, 6],
+			[4, 6],
+			[5, 6],
+			[6, 6],
+		]);
+	});
 });
 
 describe('scanCompendium on a book folder with a folder listing', () => {

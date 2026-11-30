@@ -68,6 +68,15 @@ describe('vaultNotes on a note rewritten outside Obsidian', () => {
 		expect(notes.tags(await notes.read(path))).toEqual(['#compendium/src/5e/wow-2024', '#homebrew']);
 	});
 
+	it('takes no inline tag from inside the frontmatter', async () => {
+		const app = staleVault();
+		(app.vault as unknown as { read: () => Promise<string> }).read = async () =>
+			'---\ntitle: Brew #notatag\n---\n# Brewmaster\n\nYou brew. #homebrew\n';
+		const notes = vaultNotes(app);
+
+		expect(notes.tags(await notes.read(path))).toEqual(['#homebrew']);
+	});
+
 	it('reads a note with no frontmatter as null frontmatter', async () => {
 		const app = staleVault();
 		(app.vault as unknown as { read: () => Promise<string> }).read = async () => '# Plain\n\nNo tags here.';
@@ -127,7 +136,7 @@ describe('a tag scan over a vault holding a note that cannot be read', () => {
 		expect(notes.map((note) => note.path)).toEqual(['compendium/feats/brewmaster.md']);
 	});
 
-	it('still returns the notes in scope when the unreadable note is no longer listed by path', async () => {
+	it('still returns the notes in scope when Obsidian lists a note it can no longer find by path', async () => {
 		const make = (at: string) => new (TFile as unknown as new (path: string) => TFile)(at);
 		const listed = [make('compendium/feats/brewmaster.md'), make('elsewhere/gone.md')];
 		const app = {
