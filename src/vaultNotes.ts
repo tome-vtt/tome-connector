@@ -14,25 +14,19 @@ import type { Note } from './recognizers/note';
  * only when the user starts one, so the extra disk reads are worth it.
  */
 export function vaultNotes(app: App): NoteSource {
-	const readWithBody = async (path: string): Promise<{ note: Note; body: string }> => {
-		const file = app.vault.getAbstractFileByPath(path);
-		if (!(file instanceof TFile)) throw new Error(`"${path}" no longer exists in the vault.`);
-		const content = await app.vault.read(file);
-		const info = getFrontMatterInfo(content);
-		const frontmatter = info.exists ? frontmatterMap(info.frontmatter) : null;
-		return { note: { path, content, frontmatter }, body: content.slice(info.contentStart) };
-	};
-
 	return {
 		paths: () => app.vault.getMarkdownFiles().map((file) => file.path),
-		tags: async (path) => {
-			// A tag or book scan asks this of every note in the vault: one that cannot be read
-			// (say, gone from disk while Obsidian still lists it) has no tags, so the scan goes on.
-			const found = await readWithBody(path).catch(() => null);
-			if (!found) return [];
-			return [...new Set([...(parseFrontMatterTags(found.note.frontmatter) ?? []), ...inlineTags(found.body)])];
+		tags: (note) => {
+			const body = note.content.slice(getFrontMatterInfo(note.content).contentStart);
+			return [...new Set([...(parseFrontMatterTags(note.frontmatter) ?? []), ...inlineTags(body)])];
 		},
-		read: async (path) => (await readWithBody(path)).note,
+		read: async (path): Promise<Note> => {
+			const file = app.vault.getAbstractFileByPath(path);
+			if (!(file instanceof TFile)) throw new Error(`"${path}" no longer exists in the vault.`);
+			const content = await app.vault.read(file);
+			const info = getFrontMatterInfo(content);
+			return { path, content, frontmatter: info.exists ? frontmatterMap(info.frontmatter) : null };
+		},
 	};
 }
 

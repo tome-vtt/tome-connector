@@ -80,7 +80,10 @@ export async function scanCompendium(
 	const book = scope.kind === 'folder' ? bookOf(scope.folder, notes) : null;
 	if (book !== null) {
 		scope = book;
-		notes = await readScope(source, book, onProgress);
+		// The book's own folder is already read: hand those notes back rather than reading them again.
+		const known = new Map(notes.map((note) => [note.path, note]));
+		const once: NoteSource = { ...source, read: async (path) => known.get(path) ?? source.read(path) };
+		notes = await readScope(once, book, onProgress);
 	}
 	const key = suggestedKey(scope);
 	return { scope, assemble: (options) => assemblePackage(notes, key, options) };

@@ -12,7 +12,7 @@ function vault(notes: Record<string, string[]>): NoteSource & { reads: string[] 
 	return {
 		reads,
 		paths: () => Object.keys(notes),
-		tags: (path) => Promise.resolve(notes[path] ?? []),
+		tags: (note) => notes[note.path] ?? [],
 		read: (path) => {
 			reads.push(path);
 			return Promise.resolve({ path, content: `text of ${path}`, frontmatter: { tags: notes[path] } });
@@ -82,6 +82,46 @@ describe('readScope', () => {
 			[1, 2],
 			[2, 2],
 		]);
+	});
+
+	it.each([
+		['tag', { kind: 'tag' as const, tag: 'tome' }],
+		[
+			'book',
+			{
+				kind: 'book' as const,
+				folder: { path: 'Books/WoW', name: 'WoW' },
+				title: 'WoW',
+				tag: 'compendium/src/5e/wow',
+			},
+		],
+	])('reads each note once on a %s scan, reporting progress across the whole vault', async (_, scope) => {
+		const source = vault({
+			'A/1.md': ['#tome', '#ttrpg-cli/compendium/src/5e/wow'],
+			'A/2.md': [],
+			'B/3.md': ['#tome', '#compendium/src/5e/wow'],
+		});
+		const progress: [number, number][] = [];
+
+		const read = await readScope(source, scope, (done, total) => progress.push([done, total]));
+
+		expect(read.map((note) => note.path)).toEqual(['A/1.md', 'B/3.md']);
+		expect(source.reads).toEqual(['A/1.md', 'A/2.md', 'B/3.md']);
+		expect(progress).toEqual([
+			[1, 3],
+			[2, 3],
+			[3, 3],
+		]);
+	});
+
+	it('passes over a note that cannot be read on a tag scan', async () => {
+		const source = vault({ 'A/1.md': ['#tome'], 'A/gone.md': ['#tome'] });
+		const failing: NoteSource = {
+			...source,
+			read: (path) => (path === 'A/gone.md' ? Promise.reject(new Error('ENOENT')) : source.read(path)),
+		};
+
+		expect((await readScope(failing, { kind: 'tag', tag: 'tome' })).map((note) => note.path)).toEqual(['A/1.md']);
 	});
 });
 
