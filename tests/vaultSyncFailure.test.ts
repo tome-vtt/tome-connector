@@ -40,7 +40,7 @@ vi.mock('../src/sendModule', () => ({ sendToTome }));
 
 const vault: NoteSource = {
 	paths: () => ['Bestiary/gone.md'],
-	tags: () => Promise.resolve([]),
+	tags: () => [],
 	read: () =>
 		Promise.reject(
 			new Error('"Bestiary/gone.md" no longer exists in the vault.'),

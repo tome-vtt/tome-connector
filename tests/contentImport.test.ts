@@ -22,7 +22,7 @@ function vault(): NoteSource & { reads: string[] } {
 	return {
 		reads,
 		paths: () => Object.keys(files),
-		tags: () => Promise.resolve([]),
+		tags: () => [],
 		read: (path) => {
 			reads.push(path);
 			return Promise.resolve({
@@ -125,7 +125,7 @@ describe('uploadPackage', () => {
  * A vault converted from two books: each book's reading notes in a folder of its
  * own, every book's feats in one shared folder.
  */
-function twoBookVault(prefix: string): NoteSource {
+function twoBookVault(prefix: string): NoteSource & { reads: string[] } {
 	const notes: Record<string, { cssclass: string; source: string; content: string }> = {
 		'compendium/books/players-handbook-2024/01-introduction.md': {
 			cssclass: 'json5e-note',
@@ -159,15 +159,19 @@ function twoBookVault(prefix: string): NoteSource {
 		},
 	};
 	const tagsOf = (path: string): string[] => [`${prefix}compendium/src/5e/${notes[path]?.source ?? ''}`];
+	const reads: string[] = [];
 	return {
+		reads,
 		paths: () => Object.keys(notes),
-		tags: (path) => Promise.resolve(tagsOf(path).map((tag) => `#${tag}`)),
-		read: (path) =>
-			Promise.resolve({
+		tags: (note) => tagsOf(note.path).map((tag) => `#${tag}`),
+		read: (path) => {
+			reads.push(path);
+			return Promise.resolve({
 				path,
 				content: notes[path]?.content ?? '',
 				frontmatter: { cssclasses: [notes[path]?.cssclass], tags: tagsOf(path) },
-			}),
+			});
+		},
 	};
 }
 
@@ -191,6 +195,31 @@ describe.each(['ttrpg-cli/', ''])('scanCompendium on a book folder (tag prefix "
 		expect(describeScope(scan.scope)).toBe('"Players Handbook 2024"');
 		expect(suggestedKey(scan.scope)).toBe('players-handbook-2024');
 		expect(suggestedName(scan.scope)).toBe('Players Handbook 2024');
+	});
+
+	it('reads each note in the vault at most once', async () => {
+		const source = twoBookVault(prefix);
+		await scanCompendium(source, bookFolder('players-handbook-2024'));
+
+		expect([...source.reads].sort()).toEqual(source.paths().sort());
+	});
+
+	it('reports progress through the folder, then across the vault for the book', async () => {
+		const progress: [number, number][] = [];
+		await scanCompendium(twoBookVault(prefix), bookFolder('players-handbook-2024'), (done, total) =>
+			progress.push([done, total]),
+		);
+
+		expect(progress).toEqual([
+			[1, 2],
+			[2, 2],
+			[1, 6],
+			[2, 6],
+			[3, 6],
+			[4, 6],
+			[5, 6],
+			[6, 6],
+		]);
 	});
 });
 

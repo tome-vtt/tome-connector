@@ -64,7 +64,17 @@ describe('vaultNotes on a note rewritten outside Obsidian', () => {
 	});
 
 	it("takes the note's tags from the same disk read, frontmatter and inline, skipping code", async () => {
-		expect(await vaultNotes(staleVault()).tags(path)).toEqual(['#compendium/src/5e/wow-2024', '#homebrew']);
+		const notes = vaultNotes(staleVault());
+		expect(notes.tags(await notes.read(path))).toEqual(['#compendium/src/5e/wow-2024', '#homebrew']);
+	});
+
+	it('takes no inline tag from inside the frontmatter', async () => {
+		const app = staleVault();
+		(app.vault as unknown as { read: () => Promise<string> }).read = async () =>
+			'---\ntitle: Brew #notatag\n---\n# Brewmaster\n\nYou brew. #homebrew\n';
+		const notes = vaultNotes(app);
+
+		expect(notes.tags(await notes.read(path))).toEqual(['#homebrew']);
 	});
 
 	it('reads a note with no frontmatter as null frontmatter', async () => {
@@ -73,8 +83,9 @@ describe('vaultNotes on a note rewritten outside Obsidian', () => {
 
 		const notes = vaultNotes(app);
 
-		expect((await notes.read(path)).frontmatter).toBeNull();
-		expect(await notes.tags(path)).toEqual([]);
+		const note = await notes.read(path);
+		expect(note.frontmatter).toBeNull();
+		expect(notes.tags(note)).toEqual([]);
 	});
 });
 
@@ -88,23 +99,14 @@ describe('vaultNotes on a note whose frontmatter is not a map', () => {
 		(app.vault as unknown as { read: () => Promise<string> }).read = async () => disk;
 		const notes = vaultNotes(app);
 
-		expect((await notes.read(path)).frontmatter).toBeNull();
-		expect(await notes.tags(path)).toEqual(['#kept']);
+		const note = await notes.read(path);
+		expect(note.frontmatter).toBeNull();
+		expect(notes.tags(note)).toEqual(['#kept']);
 	});
 });
 
 describe('vaultNotes on a note that cannot be read', () => {
-	it('gives it no tags, so a tag or book scan of the vault carries on', async () => {
-		const app = staleVault();
-		// The file is gone from disk while Obsidian still lists it: the missed-watcher case.
-		(app.vault as unknown as { read: () => Promise<string> }).read = () =>
-			Promise.reject(new Error('ENOENT: no such file'));
-
-		expect(await vaultNotes(app).tags(path)).toEqual([]);
-		expect(await vaultNotes(app).tags('compendium/feats/gone.md')).toEqual([]);
-	});
-
-	it('still fails a read of that note, so a note in scope is never silently dropped', async () => {
+	it('fails a read of that note, so a note in scope is never silently dropped', async () => {
 		const app = staleVault();
 		(app.vault as unknown as { read: () => Promise<string> }).read = () =>
 			Promise.reject(new Error('ENOENT: no such file'));
@@ -132,5 +134,47 @@ describe('a tag scan over a vault holding a note that cannot be read', () => {
 		const notes = await readScope(vaultNotes(app), { kind: 'tag', tag: 'wow' });
 
 		expect(notes.map((note) => note.path)).toEqual(['compendium/feats/brewmaster.md']);
+	});
+
+	it('still returns the notes in scope when Obsidian lists a note it can no longer find by path', async () => {
+		const make = (at: string) => new (TFile as unknown as new (path: string) => TFile)(at);
+		const listed = [make('compendium/feats/brewmaster.md'), make('elsewhere/gone.md')];
+		const app = {
+			vault: {
+				getMarkdownFiles: () => listed,
+				// The file is gone while Obsidian still lists it: the missed-watcher case.
+				getAbstractFileByPath: (wanted: string) => (wanted === 'elsewhere/gone.md' ? null : listed[0]),
+				read: () => Promise.resolve('---\ntags: [wow]\n---\n# Brewmaster\n'),
+			},
+		} as unknown as App;
+
+		const notes = await readScope(vaultNotes(app), { kind: 'tag', tag: 'wow' });
+
+		expect(notes.map((note) => note.path)).toEqual(['compendium/feats/brewmaster.md']);
+	});
+});
+
+describe('a tag scan of the vault', () => {
+	it('reads each note from disk once', async () => {
+		const make = (at: string) => new (TFile as unknown as new (path: string) => TFile)(at);
+		const files = [make('compendium/feats/brewmaster.md'), make('elsewhere/plain.md')];
+		const reads: string[] = [];
+		const app = {
+			vault: {
+				getMarkdownFiles: () => files,
+				getAbstractFileByPath: (wanted: string) => files.find((file) => file.path === wanted) ?? null,
+				read: (file: TFile) => {
+					reads.push(file.path);
+					return Promise.resolve(
+						file.path.startsWith('compendium') ? '---\ntags: [wow]\n---\n# Brewmaster\n' : '# Plain\n',
+					);
+				},
+			},
+		} as unknown as App;
+
+		const notes = await readScope(vaultNotes(app), { kind: 'tag', tag: 'wow' });
+
+		expect(notes.map((note) => note.path)).toEqual(['compendium/feats/brewmaster.md']);
+		expect(reads).toEqual(['compendium/feats/brewmaster.md', 'elsewhere/plain.md']);
 	});
 });
