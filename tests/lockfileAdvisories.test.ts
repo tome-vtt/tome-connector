@@ -13,6 +13,11 @@ const inAdvisory = (version: string) => {
 };
 
 describe('package-lock.json', () => {
+	it('reads the advisory range as >=7.0.0 <11.0.1', () => {
+		const versions = ['6.2.0', '7.0.0', '8.0.7', '10.2.6', '11.0.0', '11.0.1', '11.0.10', '3.1.5'];
+		expect(versions.filter(inAdvisory)).toEqual(['7.0.0', '8.0.7', '10.2.6', '11.0.0']);
+	});
+
 	it('resolves no minimatch inside GHSA-g3hv-75wg-m249', () => {
 		const vulnerable = Object.entries(lock.packages)
 			.filter(([path, pkg]) => path.endsWith('node_modules/minimatch') && inAdvisory(pkg.version ?? ''))
