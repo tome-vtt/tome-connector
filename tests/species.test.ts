@@ -299,4 +299,213 @@ You gore.`,
 		expect(elf?.lineages).toEqual([]);
 		expect(elf?.traits.map((trait) => trait.name)).toEqual(['Elven Lineage', 'Age', 'Trance', 'Darkvision']);
 	});
+
+	/** A note's prose need not capitalise an option the way its heading does. */
+	it('matches option names whatever their case', () => {
+		const tauren = parseSpecies(
+			'# Tauren\n\n- **Size**: Medium\n\n## Traits\n\n### Tauren Lineage\n\nYou are a mulgore tauren or a TAUNKA.\n\n### Mulgore Tauren\n\nYou heal.\n\n### Taunka\n\nYou resist cold.',
+			'tauren-wow',
+			'Tauren',
+		);
+
+		expect(tauren?.lineages.map((lineage) => lineage.name)).toEqual(['Mulgore Tauren', 'Taunka']);
+	});
+
+	/** "Horn" starts "Hornsworn", which follows the list, but the text never names it. */
+	it('takes no option whose name only starts a longer word', () => {
+		const tauren = parseSpecies(
+			'# Tauren\n\n- **Size**: Medium\n\n## Traits\n\n### Tauren Lineage\n\nYou are a Mulgore Tauren or a Taunka, and Hornsworn elders guide you.\n\n### Mulgore Tauren\n\nYou heal.\n\n### Taunka\n\nYou resist cold.\n\n### Horn\n\nYou gore.',
+			'tauren-wow',
+			'Tauren',
+		);
+
+		expect(tauren?.lineages.map((lineage) => lineage.name)).toEqual(['Mulgore Tauren', 'Taunka']);
+		expect(tauren?.traits.map((trait) => trait.name)).toEqual(['Tauren Lineage', 'Horn']);
+	});
+
+	/**
+	 * A lineage trait may mention an ordinary trait listed straight after it. Only
+	 * the names it lists together as a choice are options.
+	 */
+	it('keeps an ordinary trait the lineage text mentions among the traits', () => {
+		const tauren = parseSpecies(
+			'# Tauren\n\n- **Size**: Medium\n\n## Traits\n\n### Tauren Lineage\n\nYou are a Mulgore Tauren, a Highmountain Tauren or a Taunka, unlike your Hooves.\n\n### Hooves\n\nYou have hooves.\n\n### Mulgore Tauren\n\nYou heal.\n\n### Highmountain Tauren\n\nYou can climb.\n\n### Taunka\n\nYou resist cold.',
+			'tauren-wow',
+			'Tauren',
+		);
+
+		expect(tauren?.lineages.map((lineage) => lineage.name)).toEqual([
+			'Mulgore Tauren',
+			'Highmountain Tauren',
+			'Taunka',
+		]);
+		expect(tauren?.traits.map((trait) => trait.name)).toEqual(['Tauren Lineage', 'Hooves']);
+	});
+
+	/**
+	 * A name inside a longer option's name is not an option, and options in bold or
+	 * linked, or joined by "and", are still read as a list.
+	 */
+	it('takes only the whole option names the text lists, through its markdown', () => {
+		const tauren = parseSpecies(
+			'# Tauren\n\n- **Size**: Medium\n\n## Traits\n\n### Tauren Lineage\n\nChoose between **Mulgore Tauren** and [Taunka](species/taunka.md).\n\n### Tauren\n\nYou are big.\n\n### Mulgore Tauren\n\nYou heal.\n\n### Taunka\n\nYou resist cold.',
+			'tauren-wow',
+			'Tauren',
+		);
+
+		expect(tauren?.lineages.map((lineage) => lineage.name)).toEqual(['Mulgore Tauren', 'Taunka']);
+		expect(tauren?.traits.map((trait) => trait.name)).toEqual(['Tauren Lineage', 'Tauren']);
+	});
+
+	/** A bullet list is the usual markdown way to write a choice. */
+	it('reads options the lineage text lists as bullet points', () => {
+		const tauren = parseSpecies(
+			'# Tauren\n\n- **Size**: Medium\n\n## Traits\n\n### Tauren Lineage\n\nYou choose one:\n\n- mulgore tauren\n- Highmountain Tauren\n- TAUNKA\n\n### Mulgore Tauren\n\nYou heal.\n\n### Highmountain Tauren\n\nYou can climb.\n\n### Taunka\n\nYou resist cold.',
+			'tauren-wow',
+			'Tauren',
+		);
+
+		expect(tauren?.grants).toEqual({ lineageTrait: 'Tauren Lineage' });
+		expect(tauren?.lineages.map((lineage) => lineage.name)).toEqual([
+			'Mulgore Tauren',
+			'Highmountain Tauren',
+			'Taunka',
+		]);
+		expect(tauren?.traits.map((trait) => trait.name)).toEqual(['Tauren Lineage']);
+	});
+
+	/** A table row starting with an option's name lists it, as a bullet does. */
+	it('reads options the lineage text lists as table rows', () => {
+		const tauren = parseSpecies(
+			'# Tauren\n\n- **Size**: Medium\n\n## Traits\n\n### Tauren Lineage\n\n| Lineage | Gift |\n|---|---|\n| Mulgore Tauren | Healing |\n| Taunka | Cold |\n\n### Mulgore Tauren\n\nYou heal.\n\n### Taunka\n\nYou resist cold.',
+			'tauren-wow',
+			'Tauren',
+		);
+
+		expect(tauren?.lineages.map((lineage) => lineage.name)).toEqual(['Mulgore Tauren', 'Taunka']);
+	});
+
+	it('reads options from any cell of a table row', () => {
+		const tauren = parseSpecies(
+			'# Tauren\n\n- **Size**: Medium\n\n## Traits\n\n### Tauren Lineage\n\n| d3 | Lineage |\n|---|---|\n| 1 | Mulgore Tauren |\n| 2 | Taunka |\n\n### Mulgore Tauren\n\nYou heal.\n\n### Taunka\n\nYou resist cold.',
+			'tauren-wow',
+			'Tauren',
+		);
+
+		expect(tauren?.lineages.map((lineage) => lineage.name)).toEqual(['Mulgore Tauren', 'Taunka']);
+	});
+
+	it('reads options listed as plus bullets or numbered items', () => {
+		const tauren = parseSpecies(
+			'# Tauren\n\n- **Size**: Medium\n\n## Traits\n\n### Tauren Lineage\n\n+ Mulgore Tauren\n1. Highmountain Tauren\n\n### Mulgore Tauren\n\nYou heal.\n\n### Highmountain Tauren\n\nYou can climb.',
+			'tauren-wow',
+			'Tauren',
+		);
+
+		expect(tauren?.lineages.map((lineage) => lineage.name)).toEqual(['Mulgore Tauren', 'Highmountain Tauren']);
+	});
+
+	/** One name is no choice: a lineage text naming one trait sets no option apart. */
+	it('takes no option from a lineage text naming a single trait', () => {
+		const tauren = parseSpecies(
+			'# Tauren\n\n- **Size**: Medium\n\n## Traits\n\n### Tauren Lineage\n\nUnlike your Hooves, your lineage is a matter of choice.\n\n### Hooves\n\nYou have hooves.',
+			'tauren-wow',
+			'Tauren',
+		);
+
+		expect(tauren?.grants).toEqual({});
+		expect(tauren?.lineages).toEqual([]);
+		expect(tauren?.traits.map((trait) => trait.name)).toEqual(['Tauren Lineage', 'Hooves']);
+	});
+
+	/** "Your" marks a trait the character has, even at a paragraph's start. */
+	it('keeps an ordinary trait that starts a paragraph of the lineage text among the traits', () => {
+		const tauren = parseSpecies(
+			'# Tauren\n\n- **Size**: Medium\n\n## Traits\n\n### Tauren Lineage\n\nYour Hooves aside, you pick a lineage.\n\nMulgore Tauren or Taunka.\n\n### Hooves\n\nYou have hooves.\n\n### Mulgore Tauren\n\nYou heal.\n\n### Taunka\n\nYou resist cold.',
+			'tauren-wow',
+			'Tauren',
+		);
+
+		expect(tauren?.lineages.map((lineage) => lineage.name)).toEqual(['Mulgore Tauren', 'Taunka']);
+		expect(tauren?.traits.map((trait) => trait.name)).toEqual(['Tauren Lineage', 'Hooves']);
+	});
+
+	/** One name on two bullets is still one name, and one name is no choice. */
+	it('takes no option from bullets that all start with the same name', () => {
+		const tauren = parseSpecies(
+			'# Tauren\n\n- **Size**: Medium\n\n## Traits\n\n### Tauren Lineage\n\n- Taunka live north.\n- Taunka are hardy.\n\n### Taunka\n\nYou resist cold.',
+			'tauren-wow',
+			'Tauren',
+		);
+
+		expect(tauren?.lineages).toEqual([]);
+		expect(tauren?.traits.map((trait) => trait.name)).toEqual(['Tauren Lineage', 'Taunka']);
+	});
+
+	/** "Tauren" starts "Tauren Elder"; the text names the longer option, not the shorter trait. */
+	it('takes the longer option where one name starts another', () => {
+		const tauren = parseSpecies(
+			'# Tauren\n\n- **Size**: Medium\n\n## Traits\n\n### Tauren Lineage\n\nYou are a Tauren Elder or a Taunka.\n\n### Tauren\n\nYou are big.\n\n### Tauren Elder\n\nYou guide.\n\n### Taunka\n\nYou resist cold.',
+			'tauren-wow',
+			'Tauren',
+		);
+
+		expect(tauren?.lineages.map((lineage) => lineage.name)).toEqual(['Tauren Elder', 'Taunka']);
+		expect(tauren?.traits.map((trait) => trait.name)).toEqual(['Tauren Lineage', 'Tauren']);
+	});
+
+	/** Every trait "your" introduces stays a trait, wherever the options are listed. */
+	it('keeps every ordinary trait the lineage text introduces with "your" among the traits', () => {
+		const tauren = parseSpecies(
+			'# Tauren\n\n- **Size**: Medium\n\n## Traits\n\n### Tauren Lineage\n\nYour **Hooves** and your [Horns](species/horns.md) are strong. You are a Mulgore Tauren, a Highmountain Tauren or a Taunka.\n\n### Hooves\n\nYou have hooves.\n\n### Horns\n\nYou gore.\n\n### Mulgore Tauren\n\nYou heal.\n\n### Highmountain Tauren\n\nYou can climb.\n\n### Taunka\n\nYou resist cold.',
+			'tauren-wow',
+			'Tauren',
+		);
+
+		expect(tauren?.lineages.map((lineage) => lineage.name)).toEqual([
+			'Mulgore Tauren',
+			'Highmountain Tauren',
+			'Taunka',
+		]);
+		expect(tauren?.traits.map((trait) => trait.name)).toEqual(['Tauren Lineage', 'Hooves', 'Horns']);
+	});
+
+	/** The ticket's own bug, with the ordinary trait written right next to the list. */
+	it('keeps an ordinary trait "your" introduces right before the options among the traits', () => {
+		const tauren = parseSpecies(
+			'# Tauren\n\n- **Size**: Medium\n\n## Traits\n\n### Tauren Lineage\n\nUnlike your Hooves, a Mulgore Tauren or a Taunka can swim.\n\n### Hooves\n\nYou have hooves.\n\n### Mulgore Tauren\n\nYou heal.\n\n### Taunka\n\nYou resist cold.',
+			'tauren-wow',
+			'Tauren',
+		);
+
+		expect(tauren?.lineages.map((lineage) => lineage.name)).toEqual(['Mulgore Tauren', 'Taunka']);
+		expect(tauren?.traits.map((trait) => trait.name)).toEqual(['Tauren Lineage', 'Hooves']);
+	});
+
+	/** Every option the lineage text names is sent, however the text sets them out. */
+	it.each([
+		['one option per sentence', 'A Mulgore Tauren heals. A Highmountain Tauren climbs. A Taunka resists cold.'],
+		['em-dashes', 'Mulgore Tauren \u2014 Highmountain Tauren \u2014 Taunka'],
+		['plain lines', 'You choose one:\n\nMulgore Tauren\nHighmountain Tauren\nTaunka'],
+		['a list and a later sentence', 'You are a Mulgore Tauren or a Highmountain Tauren. Taunka are rare.'],
+		['two lists', 'Mulgore Tauren or Taunka; also Highmountain Tauren.'],
+		['star bullets', '* Mulgore Tauren\n* Highmountain Tauren\n* Taunka'],
+		['bullets that start with an article', '- A Mulgore Tauren\n- An Highmountain Tauren\n- The Taunka'],
+		['a list with a note in brackets after each', 'You are a Mulgore Tauren (healing), a Highmountain Tauren (climbing) or a Taunka (cold).'],
+		['a serial-comma list, each after "the"', 'You are the Mulgore Tauren, the Highmountain Tauren, or the Taunka.'],
+		['a list joined by semicolons or slashes', 'You are a Mulgore Tauren; a Highmountain Tauren / a Taunka.'],
+	])('reads every option the lineage text names in %s', (_shape, text) => {
+		const tauren = parseSpecies(
+			`# Tauren\n\n- **Size**: Medium\n\n## Traits\n\n### Tauren Lineage\n\n${text}\n\n### Mulgore Tauren\n\nYou heal.\n\n### Highmountain Tauren\n\nYou can climb.\n\n### Taunka\n\nYou resist cold.`,
+			'tauren-wow',
+			'Tauren',
+		);
+
+		expect(tauren?.lineages.map((lineage) => lineage.name)).toEqual([
+			'Mulgore Tauren',
+			'Highmountain Tauren',
+			'Taunka',
+		]);
+		expect(tauren?.traits.map((trait) => trait.name)).toEqual(['Tauren Lineage']);
+	});
 });

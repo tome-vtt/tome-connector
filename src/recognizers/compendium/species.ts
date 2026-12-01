@@ -124,13 +124,35 @@ function leadText(body: string): string {
 	return (end < 0 ? lines : lines.slice(0, end)).join('\n').trim();
 }
 
+/** A pattern matching a section's title as whole words. */
+function titlePattern(section: Section): string {
+	return `\\b${section.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`;
+}
+
+/**
+ * The traits of `run` the lineage trait's `text` offers as a choice: every one it names, bar a
+ * trait it only introduces with "your" ("unlike your Hooves"), which the character always has.
+ * One name is no choice, so a lone named trait stays a trait.
+ */
+function offered(run: Section[], text: string): Section[] {
+	// Longest first, so "Tauren" inside a "Mulgore Tauren" mention is no mention of a "Tauren" trait.
+	const alternatives = [...run].sort((a, b) => b.title.length - a.title.length).map(titlePattern).join('|');
+	const mentions = text.matchAll(new RegExp(`(?<your>\\byour\\s+)?(?<name>${alternatives})`, 'gi'));
+	const picked = new Set(
+		[...mentions].filter((mention) => !mention.groups?.your).map((mention) => mention.groups?.name?.toLowerCase()),
+	);
+	const options = run.filter((section) => picked.has(section.title.toLowerCase()));
+	return options.length > 1 ? options : [];
+}
+
 /**
  * Splits a lineage trait's options out of the traits.
  *
  * The options are the trait's own `####` sub-sections, or else the run of `###`
  * traits straight after it whose whole names its text gives ("a Mulgore Tauren,
  * a Highmountain Tauren or a Taunka"); the first trait it does not name ends the
- * run, so "lineage" never matches an `Age` trait.
+ * run, so "lineage" never matches an `Age` trait, and of the run a trait the text introduces
+ * with "your" is no option (`offered`).
  * A lineage trait that sets no option apart - the 2024 Elf's table - stays a
  * plain trait, because Tome never reads a choice out of feature text.
  */
@@ -144,11 +166,11 @@ function splitLineages(sections: Section[]): {
 	if (!named) return { traits: sections, lineages: [], lineageTrait: null };
 
 	const nested = sectionsAtLevel(named.body, 4);
-	const names = (section: Section): boolean =>
-		new RegExp(`\\b${section.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(named.body);
+	const text = stripMarkdownFromString(named.body);
 	const after = sections.slice(at + 1);
-	const run = after.findIndex((section) => !names(section));
-	const lineages = nested.length > 0 ? nested : run < 0 ? after : after.slice(0, run);
+	const end = after.findIndex((section) => !new RegExp(titlePattern(section), 'i').test(text));
+	const run = end < 0 ? after : after.slice(0, end);
+	const lineages = nested.length > 0 ? nested : offered(run, text);
 	if (lineages.length === 0) return { traits: sections, lineages: [], lineageTrait: null };
 
 	const traits = sections
