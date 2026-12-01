@@ -357,6 +357,48 @@ You gore.`,
 		expect(tauren?.traits.map((trait) => trait.name)).toEqual(['Tauren Lineage', 'Tauren']);
 	});
 
+	/** A bullet list is the usual markdown way to write a choice. */
+	it('reads options the lineage text lists as bullet points', () => {
+		const tauren = parseSpecies(
+			'# Tauren\n\n- **Size**: Medium\n\n## Traits\n\n### Tauren Lineage\n\nYou choose one:\n\n- mulgore tauren\n- Highmountain Tauren\n- TAUNKA\n\n### Mulgore Tauren\n\nYou heal.\n\n### Highmountain Tauren\n\nYou can climb.\n\n### Taunka\n\nYou resist cold.',
+			'tauren-wow',
+			'Tauren',
+		);
+
+		expect(tauren?.grants).toEqual({ lineageTrait: 'Tauren Lineage' });
+		expect(tauren?.lineages.map((lineage) => lineage.name)).toEqual([
+			'Mulgore Tauren',
+			'Highmountain Tauren',
+			'Taunka',
+		]);
+		expect(tauren?.traits.map((trait) => trait.name)).toEqual(['Tauren Lineage']);
+	});
+
+	/** A table row starting with an option's name lists it, as a bullet does. */
+	it('reads options the lineage text lists as table rows', () => {
+		const tauren = parseSpecies(
+			'# Tauren\n\n- **Size**: Medium\n\n## Traits\n\n### Tauren Lineage\n\n| Lineage | Gift |\n|---|---|\n| Mulgore Tauren | Healing |\n| Taunka | Cold |\n\n### Mulgore Tauren\n\nYou heal.\n\n### Taunka\n\nYou resist cold.',
+			'tauren-wow',
+			'Tauren',
+		);
+
+		expect(tauren?.lineages.map((lineage) => lineage.name)).toEqual(['Mulgore Tauren', 'Taunka']);
+	});
+
+	it('reads options the lineage text joins with semicolons or slashes', () => {
+		const tauren = parseSpecies(
+			'# Tauren\n\n- **Size**: Medium\n\n## Traits\n\n### Tauren Lineage\n\nYou are a Mulgore Tauren; a Highmountain Tauren / a Taunka.\n\n### Mulgore Tauren\n\nYou heal.\n\n### Highmountain Tauren\n\nYou can climb.\n\n### Taunka\n\nYou resist cold.',
+			'tauren-wow',
+			'Tauren',
+		);
+
+		expect(tauren?.lineages.map((lineage) => lineage.name)).toEqual([
+			'Mulgore Tauren',
+			'Highmountain Tauren',
+			'Taunka',
+		]);
+	});
+
 	/** One name is no choice: a lineage text naming one trait sets no option apart. */
 	it('takes no option from a lineage text naming a single trait', () => {
 		const tauren = parseSpecies(

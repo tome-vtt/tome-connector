@@ -136,18 +136,22 @@ function mentions(text: string, section: Section): boolean {
 
 /**
  * The traits of `run` the text lists together as a choice: two or more names joined by commas,
- * "or" or "and" ("a Mulgore Tauren, a Highmountain Tauren or a Taunka"), so a trait the text
- * merely mentions ("unlike your Hooves") stays a trait.
+ * semicolons, slashes, "or" or "and" ("a Mulgore Tauren, a Highmountain Tauren or a Taunka"), or
+ * two or more starting a line each (a bullet list or table rows), so a trait the text merely
+ * mentions ("unlike your Hooves") stays a trait.
  * ponytail: two ordinary traits listed together ("your Hooves and Horns") still read as options;
  * tell them apart by the "choose" wording if a real note ever does that.
  */
 function listed(run: Section[], text: string): Section[] {
 	// Longest first, so "Mulgore Tauren" wins over a "Tauren" trait at the same place.
 	const alternatives = [...run].sort((a, b) => b.title.length - a.title.length).map(titlePattern).join('|');
-	const join = String.raw`(?:\s*,\s*(?:(?:or|and)\s+)?|\s+(?:or|and)\s+)(?:(?:an?|the)\s+)?`;
+	const join = String.raw`(?:\s*[,;/]\s*(?:(?:or|and)\s+)?|\s+(?:or|and)\s+)(?:(?:an?|the)\s+)?`;
 	const lists = text.match(new RegExp(`(?:${alternatives})(?:${join}(?:${alternatives}))+`, 'gi')) ?? [];
 	const longest = lists.reduce((best, list) => (list.length > best.length ? list : best), '');
-	const picked = new Set(longest.match(new RegExp(alternatives, 'gi'))?.map((match) => match.toLowerCase()));
+	const joined = longest.match(new RegExp(alternatives, 'gi')) ?? [];
+	// What stripping leaves of a bullet or a table row: a line that starts with the name.
+	const items = text.match(new RegExp(`^(?:${alternatives})`, 'gim')) ?? [];
+	const picked = new Set([...joined, ...(items.length > 1 ? items : [])].map((match) => match.toLowerCase()));
 	return run.filter((section) => picked.has(section.title.toLowerCase()));
 }
 
