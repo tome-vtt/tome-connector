@@ -129,29 +129,30 @@ function titlePattern(section: Section): string {
 	return `\\b${section.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`;
 }
 
-/** Whether `text` names the section, whatever the case. */
-function mentions(text: string, section: Section): boolean {
-	return new RegExp(titlePattern(section), 'i').test(text);
-}
-
 /**
- * The traits of `run` the text lists together as a choice: two or more names joined by commas,
- * semicolons, slashes, "or" or "and" ("a Mulgore Tauren, a Highmountain Tauren or a Taunka"), or
- * two or more starting a line each (a bullet list or table rows), so a trait the text merely
+ * The traits of `run` the lineage trait's `body` lists together as a choice: two or more names
+ * joined by commas, semicolons, slashes, "or" or "and" ("a Mulgore Tauren, a Highmountain Tauren or
+ * a Taunka"), or two or more each starting a bullet or a table row, so a trait the text merely
  * mentions ("unlike your Hooves") stays a trait.
  * ponytail: two ordinary traits listed together ("your Hooves and Horns") still read as options;
  * tell them apart by the "choose" wording if a real note ever does that.
  */
-function listed(run: Section[], text: string): Section[] {
-	// Longest first, so "Mulgore Tauren" wins over a "Tauren" trait at the same place.
+function listed(run: Section[], body: string): Section[] {
+	const text = stripMarkdownFromString(body);
+	// Longest first, so a "Tauren Elder" option wins over a "Tauren" trait at the same place.
 	const alternatives = [...run].sort((a, b) => b.title.length - a.title.length).map(titlePattern).join('|');
 	const join = String.raw`(?:\s*[,;/]\s*(?:(?:or|and)\s+)?|\s+(?:or|and)\s+)(?:(?:an?|the)\s+)?`;
 	const lists = text.match(new RegExp(`(?:${alternatives})(?:${join}(?:${alternatives}))+`, 'gi')) ?? [];
 	const longest = lists.reduce((best, list) => (list.length > best.length ? list : best), '');
 	const joined = longest.match(new RegExp(alternatives, 'gi')) ?? [];
-	// What stripping leaves of a bullet or a table row: a line that starts with the name.
-	const items = text.match(new RegExp(`^(?:${alternatives})`, 'gim')) ?? [];
-	const picked = new Set([...joined, ...(items.length > 1 ? items : [])].map((match) => match.toLowerCase()));
+	// Stripping drops the bullet and table markers, so the list lines are picked from the raw body.
+	const rows = body.split(/\r?\n/).filter((line) => /^\s*(?:[-*+]\s|\d+\.\s|\|)/.test(line));
+	const items = new Set(
+		stripMarkdownFromString(rows.join('\n'))
+			.match(new RegExp(`^(?:${alternatives})`, 'gim'))
+			?.map((match) => match.toLowerCase()),
+	);
+	const picked = new Set([...joined.map((match) => match.toLowerCase()), ...(items.size > 1 ? items : [])]);
 	return run.filter((section) => picked.has(section.title.toLowerCase()));
 }
 
@@ -178,9 +179,9 @@ function splitLineages(sections: Section[]): {
 	const nested = sectionsAtLevel(named.body, 4);
 	const text = stripMarkdownFromString(named.body);
 	const after = sections.slice(at + 1);
-	const end = after.findIndex((section) => !mentions(text, section));
+	const end = after.findIndex((section) => !new RegExp(titlePattern(section), 'i').test(text));
 	const run = end < 0 ? after : after.slice(0, end);
-	const lineages = nested.length > 0 ? nested : listed(run, text);
+	const lineages = nested.length > 0 ? nested : listed(run, named.body);
 	if (lineages.length === 0) return { traits: sections, lineages: [], lineageTrait: null };
 
 	const traits = sections
