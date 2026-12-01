@@ -342,6 +342,21 @@ You gore.`,
 		expect(tauren?.traits.map((trait) => trait.name)).toEqual(['Tauren Lineage', 'Hooves']);
 	});
 
+	/**
+	 * A name inside a longer option's name is not an option, and options in bold or
+	 * linked, or joined by "and", are still read as a list.
+	 */
+	it('takes only the whole option names the text lists, through its markdown', () => {
+		const tauren = parseSpecies(
+			'# Tauren\n\n- **Size**: Medium\n\n## Traits\n\n### Tauren Lineage\n\nChoose between **Mulgore Tauren** and [Taunka](species/taunka.md).\n\n### Tauren\n\nYou are big.\n\n### Mulgore Tauren\n\nYou heal.\n\n### Taunka\n\nYou resist cold.',
+			'tauren-wow',
+			'Tauren',
+		);
+
+		expect(tauren?.lineages.map((lineage) => lineage.name)).toEqual(['Mulgore Tauren', 'Taunka']);
+		expect(tauren?.traits.map((trait) => trait.name)).toEqual(['Tauren Lineage', 'Tauren']);
+	});
+
 	/** One name is no choice: a lineage text naming one trait sets no option apart. */
 	it('takes no option from a lineage text naming a single trait', () => {
 		const tauren = parseSpecies(

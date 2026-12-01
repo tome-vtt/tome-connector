@@ -125,13 +125,13 @@ function leadText(body: string): string {
 }
 
 /** A pattern matching a section's title as whole words. */
-function name(section: Section): string {
+function titlePattern(section: Section): string {
 	return `\\b${section.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`;
 }
 
-/** Whether `within` names the section, whatever the case. */
-function names(section: Section, within: string): boolean {
-	return new RegExp(name(section), 'i').test(within);
+/** Whether `text` names the section, whatever the case. */
+function mentions(text: string, section: Section): boolean {
+	return new RegExp(titlePattern(section), 'i').test(text);
 }
 
 /**
@@ -142,13 +142,13 @@ function names(section: Section, within: string): boolean {
  * tell them apart by the "choose" wording if a real note ever does that.
  */
 function listed(run: Section[], text: string): Section[] {
-	if (run.length < 2) return [];
-	// Longest first, so "Highmountain Tauren" wins over a "Tauren" trait at the same place.
-	const alternatives = [...run].sort((a, b) => b.title.length - a.title.length).map(name).join('|');
+	// Longest first, so "Mulgore Tauren" wins over a "Tauren" trait at the same place.
+	const alternatives = [...run].sort((a, b) => b.title.length - a.title.length).map(titlePattern).join('|');
 	const join = String.raw`(?:\s*,\s*(?:(?:or|and)\s+)?|\s+(?:or|and)\s+)(?:(?:an?|the)\s+)?`;
 	const lists = text.match(new RegExp(`(?:${alternatives})(?:${join}(?:${alternatives}))+`, 'gi')) ?? [];
 	const longest = lists.reduce((best, list) => (list.length > best.length ? list : best), '');
-	return run.filter((section) => names(section, longest));
+	const picked = new Set(longest.match(new RegExp(alternatives, 'gi'))?.map((match) => match.toLowerCase()));
+	return run.filter((section) => picked.has(section.title.toLowerCase()));
 }
 
 /**
@@ -174,7 +174,7 @@ function splitLineages(sections: Section[]): {
 	const nested = sectionsAtLevel(named.body, 4);
 	const text = stripMarkdownFromString(named.body);
 	const after = sections.slice(at + 1);
-	const end = after.findIndex((section) => !names(section, text));
+	const end = after.findIndex((section) => !mentions(text, section));
 	const run = end < 0 ? after : after.slice(0, end);
 	const lineages = nested.length > 0 ? nested : listed(run, text);
 	if (lineages.length === 0) return { traits: sections, lineages: [], lineageTrait: null };
