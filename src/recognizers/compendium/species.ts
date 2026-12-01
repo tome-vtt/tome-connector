@@ -130,35 +130,17 @@ function titlePattern(section: Section): string {
 }
 
 /**
- * The traits of `run` the lineage trait's `body` lists together as a choice: two or more names
- * joined by commas, semicolons, slashes, "or" or "and" ("a Mulgore Tauren, a Highmountain Tauren or
- * a Taunka"), each perhaps with a note in brackets, or two or more each starting a bullet or a table
- * cell ("- A Taunka"), so a trait the text merely mentions ("unlike your Hooves") stays a trait.
- * ponytail: two ordinary traits listed together ("your Hooves and Horns") still read as options;
- * tell them apart by the "choose" wording if a real note ever does that.
+ * The traits of `run` the lineage trait's `text` offers as a choice: every one it names, bar a
+ * trait it only introduces with "your" ("unlike your Hooves"), which the character always has.
+ * One name is no choice, so a lone named trait stays a trait.
  */
-function listed(run: Section[], body: string, text: string): Section[] {
-	// Longest first, so a "Tauren Elder" option wins over a "Tauren" trait at the same place.
+function offered(run: Section[], text: string): Section[] {
+	// Longest first, so "Tauren" inside a "Mulgore Tauren" mention is no mention of a "Tauren" trait.
 	const alternatives = [...run].sort((a, b) => b.title.length - a.title.length).map(titlePattern).join('|');
-	const article = String.raw`(?:(?:an?|the)\s+)?`;
-	// A note in brackets may follow each name: "a Taunka (cold), a ...".
-	const join = String.raw`(?:\s*\([^)]*\))?(?:\s*[,;/]\s*(?:(?:or|and)\s+)?|\s+(?:or|and)\s+)${article}`;
-	const lists = text.match(new RegExp(`(?:${alternatives})(?:${join}(?:${alternatives}))+`, 'gi')) ?? [];
-	const longest = lists.reduce((best, list) => (list.length > best.length ? list : best), '');
-	const joined = longest.match(new RegExp(alternatives, 'gi')) ?? [];
-	// Stripping drops the bullet and table markers, so the list lines are picked from the raw body,
-	// and each bullet or table cell is stripped alone: stripped together, one `*` bullet pairs with
-	// the next as italics.
-	const item = new RegExp(`^${article}(${alternatives})`, 'i');
-	const items = new Set(
-		body.split(/\r?\n/).flatMap((line) => {
-			const row = /^\s*(?:[-*+]\s|\d+\.\s|(\|))(.*)/.exec(line);
-			const cells = !row ? [] : row[1] ? (row[2] ?? '').split('|') : [row[2] ?? ''];
-			return cells.flatMap((cell) => item.exec(stripMarkdownFromString(cell).trim())?.[1]?.toLowerCase() ?? []);
-		}),
-	);
-	const picked = new Set([...joined.map((match) => match.toLowerCase()), ...(items.size > 1 ? items : [])]);
-	return run.filter((section) => picked.has(section.title.toLowerCase()));
+	const mentions = text.matchAll(new RegExp(`(\\byour\\s+)?(${alternatives})`, 'gi'));
+	const picked = new Set([...mentions].filter((mention) => !mention[1]).map((mention) => mention[2]?.toLowerCase()));
+	const options = run.filter((section) => picked.has(section.title.toLowerCase()));
+	return options.length > 1 ? options : [];
 }
 
 /**
@@ -167,8 +149,8 @@ function listed(run: Section[], body: string, text: string): Section[] {
  * The options are the trait's own `####` sub-sections, or else the run of `###`
  * traits straight after it whose whole names its text gives ("a Mulgore Tauren,
  * a Highmountain Tauren or a Taunka"); the first trait it does not name ends the
- * run, so "lineage" never matches an `Age` trait, and of the run only the names its text lists
- * together as a choice are options (`listed`).
+ * run, so "lineage" never matches an `Age` trait, and of the run a trait the text introduces
+ * with "your" is no option (`offered`).
  * A lineage trait that sets no option apart - the 2024 Elf's table - stays a
  * plain trait, because Tome never reads a choice out of feature text.
  */
@@ -186,7 +168,7 @@ function splitLineages(sections: Section[]): {
 	const after = sections.slice(at + 1);
 	const end = after.findIndex((section) => !new RegExp(titlePattern(section), 'i').test(text));
 	const run = end < 0 ? after : after.slice(0, end);
-	const lineages = nested.length > 0 ? nested : listed(run, named.body, text);
+	const lineages = nested.length > 0 ? nested : offered(run, text);
 	if (lineages.length === 0) return { traits: sections, lineages: [], lineageTrait: null };
 
 	const traits = sections
