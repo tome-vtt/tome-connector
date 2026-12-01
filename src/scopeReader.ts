@@ -30,8 +30,8 @@ export type SyncScope =
 export interface NoteSource {
 	/** Every markdown note's path. */
 	paths(): string[];
-	/** A note's tags, frontmatter and inline, each with its `#`. */
-	tags(path: string): string[];
+	/** A read note's tags, frontmatter and inline, each with its `#`, taken from the note itself. */
+	tags(note: Note): string[];
 	/** Throws when there is no note at `path`. */
 	read(path: string): Promise<Note>;
 }
@@ -51,11 +51,12 @@ export function describeScope(scope: SyncScope): string {
 	}
 }
 
-function pathsInScope(notes: NoteSource, scope: SyncScope): string[] {
-	const all = notes.paths();
-
+/** The paths to read: for a tag or book scope, every note, since only reading one tells its tags. */
+function pathsToRead(all: string[], scope: SyncScope): string[] {
 	switch (scope.kind) {
 		case 'vault':
+		case 'tag':
+		case 'book':
 			return all;
 		case 'folder': {
 			// `startsWith` on the folder path plus a separator, so `Maps` does not
@@ -65,28 +66,45 @@ function pathsInScope(notes: NoteSource, scope: SyncScope): string[] {
 		}
 		case 'note':
 			return all.filter((path) => path === scope.note.path);
-		case 'tag': {
-			const wanted = scope.tag.startsWith('#') ? scope.tag : `#${scope.tag}`;
-			return all.filter((path) => notes.tags(path).includes(wanted));
-		}
-		case 'book':
-			return all.filter((path) =>
-				cliTags(notes.tags(path).map((tag) => tag.replace(/^#/, ''))).includes(scope.tag),
-			);
 	}
 }
 
-/** Every note in scope, read in order, with a count after each. */
+/** For a tag or book scope, whether a read note's tags put it in scope; null for every other scope. */
+function tagTest(notes: NoteSource, scope: SyncScope): ((note: Note) => boolean) | null {
+	switch (scope.kind) {
+		case 'tag': {
+			const wanted = scope.tag.startsWith('#') ? scope.tag : `#${scope.tag}`;
+			return (note) => notes.tags(note).includes(wanted);
+		}
+		case 'book':
+			return (note) => cliTags(notes.tags(note).map((tag) => tag.replace(/^#/, ''))).includes(scope.tag);
+		default:
+			return null;
+	}
+}
+
+/**
+ * Every note in scope, read in order, with a count after each. A tag or book scan reads
+ * each note in the vault once, keeping those it finds tagged, and counts across the vault.
+ */
 export async function readScope(
 	notes: NoteSource,
 	scope: SyncScope,
 	onProgress?: (done: number, total: number) => void,
 ): Promise<Note[]> {
-	const paths = pathsInScope(notes, scope);
+	const paths = pathsToRead(notes.paths(), scope);
+	const inScope = tagTest(notes, scope);
 	const read: Note[] = [];
 
 	for (const [index, path] of paths.entries()) {
-		read.push(await notes.read(path));
+		if (inScope === null) {
+			read.push(await notes.read(path));
+		} else {
+			// A note that cannot be read (say, gone from disk while Obsidian still lists it)
+			// has no tags to match, so the scan goes on.
+			const note = await notes.read(path).catch(() => null);
+			if (note !== null && inScope(note)) read.push(note);
+		}
 		onProgress?.(index + 1, paths.length);
 	}
 

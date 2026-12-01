@@ -7,8 +7,7 @@ export default defineConfig(
 		'node_modules',
 		'dist',
 		'esbuild.config.mjs',
-		'version-bump.mjs',
-		// Build-time Node scripts, like the two above: not part of the plugin
+		// Build-time Node scripts, like the one above: not part of the plugin
 		// bundle and not covered by tsconfig's project service.
 		'scripts',
 		// Agent hooks and skills: Node scripts with their own self-tests.

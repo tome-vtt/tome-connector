@@ -43,7 +43,7 @@ npm run build
 
 - ESLint is preconfigured with `eslint-plugin-obsidianmd` for Obsidian-specific rules.
 - Run `npm run lint` to lint the project.
-- A GitHub Action automatically lints every commit on all branches, except that it skips a push or pull request that changes only files under `docs/`.
+- A GitHub Action builds, tests and lints every pull request and every push to `development` or `main`. Other branches are not checked on push: Spider gates work branches locally. A merge to `main` whose tree equals its merged pull request's passing head skips the build. A push or pull request that changes only files under `docs/` is skipped.
 
 ## File & folder conventions
 
@@ -100,9 +100,7 @@ npm run build
 
 ## Versioning & releases
 
-- Bump `version` in `manifest.json` (SemVer) and update `versions.json` to map plugin version → minimum app version.
-- Create a GitHub release whose tag exactly matches `manifest.json`'s `version`. Do not use a leading `v`.
-- Attach `manifest.json`, `main.js`, and `styles.css` (if present) to the release as individual assets.
+- The tag sets the version: never bump `manifest.json` or `versions.json` in a commit. Push an `X.Y.Z` tag (no leading `v`) on the `main` merge commit; the release workflow stamps it into `manifest.json`, `package.json` and `versions.json`, builds, and drafts the release with `manifest.json`, `main.js` and `styles.css` attached (README, _Release_).
 - After the initial release, follow the process to add/update your plugin in the community catalog as required.
 
 ## Security, privacy, and compliance

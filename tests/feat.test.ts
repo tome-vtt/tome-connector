@@ -108,8 +108,52 @@ describe('readPrerequisiteRule', () => {
 		['4th; Spellcasting or Pact Magic feature', all(level(4), any(feature('Spellcasting'), feature('Pact Magic')))],
 		['19th; Spellcasting or Pact Magic feature', all(level(19), any(feature('Spellcasting'), feature('Pact Magic')))],
 		['Strength 13 or higher', ability('str', 13)],
+		['4th; Dexterity and Wisdom 13 or higher', all(level(4), all(ability('dex', 13), ability('wis', 13)))],
+		[
+			'Strength, Dexterity and Constitution 13 or higher',
+			all(ability('str', 13), ability('dex', 13), ability('con', 13)),
+		],
+		[
+			'Strength, Dexterity, and Constitution 13 or higher',
+			all(ability('str', 13), ability('dex', 13), ability('con', 13)),
+		],
 	])('%o', (prerequisite, expected) => {
 		expect(readPrerequisiteRule(prerequisite)).toEqual(expected);
+	});
+
+	/**
+	 * ttrpg-convert 3.3.7 (Vault Forge 0.3.1) writes "this ability or that one" as
+	 * whole alternatives, each repeating the level: Athlete, Charger, Dual Wielder,
+	 * Inspiring Leader, Observant, Polearm Master, Sentinel, Speedy and Ritual Caster.
+	 */
+	it('reads two whole alternatives as any of them', () => {
+		expect(readPrerequisiteRule('4th; Strength 13 or higher or 4th; Dexterity 13 or higher')).toEqual(
+			any(all(level(4), ability('str', 13)), all(level(4), ability('dex', 13))),
+		);
+	});
+
+	it("reads Ritual Caster's three alternatives as any of three", () => {
+		expect(
+			readPrerequisiteRule(
+				'4th; Intelligence 13 or higher; 4th; Wisdom 13 or higher; or 4th; Charisma 13 or higher',
+			),
+		).toEqual(
+			any(
+				all(level(4), ability('int', 13)),
+				all(level(4), ability('wis', 13)),
+				all(level(4), ability('cha', 13)),
+			),
+		);
+	});
+
+	it.each([
+		[
+			'4th; Dexterity and Wisdom 13 or higher or 4th; Strength 13 or higher',
+			any(all(level(4), all(ability('dex', 13), ability('wis', 13))), all(level(4), ability('str', 13))),
+		],
+		['Strength 13 or higher or 4th; Dexterity 13 or higher', any(ability('str', 13), all(level(4), ability('dex', 13)))],
+	])('reads the alternatives of %o', (prerequisite, rule) => {
+		expect(readPrerequisiteRule(prerequisite)).toEqual(rule);
 	});
 
 	/**
@@ -123,6 +167,12 @@ describe('readPrerequisiteRule', () => {
 		['4th; Medium Armor Training'],
 		['spellcasting feature'],
 		['When Gaining the Level 2 Paladin "Fighting Style" Feature'],
+		['4th; Strength 13 or higher or 4th; Medium Armor Training'],
+		['; 4th; Strength 13 or higher'],
+		['4th; 4th; Strength 13 or higher or 4th; Dexterity 13 or higher'],
+		['4th; Strength 13 or higher or 4th'],
+		['4th; Strength and Dexterity or Wisdom 13 or higher'],
+		['Strength or Dexterity and Wisdom 13 or higher'],
 	])('is null for a prerequisite it cannot read (%o)', (prerequisite) => {
 		expect(readPrerequisiteRule(prerequisite)).toBeNull();
 	});
@@ -217,6 +267,29 @@ describe('parseFeat', () => {
 
 		expect(actor?.prerequisite).toBe('4th; Charisma 13 or higher');
 		expect(actor?.prerequisiteRule).toEqual(all(level(4), ability('cha', 13)));
+	});
+
+	it("sends converter 3.3.7's Athlete prerequisite as a General feat with a rule Tome checks", () => {
+		const athlete = parseFeat(
+			"# Athlete\n*Source: Player's Handbook (2024) p. 200*\n\n**Prerequisite**: 4th; Strength 13 or higher or 4th; Dexterity 13 or higher\n\n**Climb Speed.** You gain a Climb Speed.",
+			'athlete-xphb',
+			'Athlete',
+		);
+
+		expect(athlete?.type).toBe('General');
+		expect(athlete?.prerequisiteRule).toEqual(
+			any(all(level(4), ability('str', 13)), all(level(4), ability('dex', 13))),
+		);
+	});
+
+	it('sends a level 4, Dexterity and Wisdom 13 prerequisite as a rule needing both scores', () => {
+		const brawler = parseFeat(
+			'# Elusive Brawler\n*Source: World of Warcraft: Azeroth p. 1*\n\n**Prerequisite**: 4th; Dexterity and Wisdom 13 or higher\n\n**Slip.** You dodge.',
+			'elusive-brawler-wowaz',
+			'Elusive Brawler',
+		);
+
+		expect(brawler?.prerequisiteRule).toEqual(all(level(4), all(ability('dex', 13), ability('wis', 13))));
 	});
 
 	it('falls back to the given name when the note has no title', () => {

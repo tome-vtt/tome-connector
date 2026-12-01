@@ -53,8 +53,8 @@ Repository rules that land here:
   no Node or Electron APIs, and settings UI that works on a phone.
 - A change to what is sent to the Tome server keeps the contract tests in `tests/` passing
   and `README.md` / `docs/authoring-adventures.md` current.
-- Never commit `main.js`; never bump `manifest.json` / `versions.json` unless the issue
-  is a release.
+- Never commit `main.js`; never bump `manifest.json` / `versions.json`: the release
+  tag sets the version.
 
 ## 3. Build
 

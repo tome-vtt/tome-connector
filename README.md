@@ -274,11 +274,14 @@ Images a note references by URL are left as URLs and are fetched by the PDF
 renderer at print time, exactly as the reading view already fetches them.
 
 A vault, tag, or folder send begins by enumerating the vault.
-`getMarkdownFiles()` returns every markdown path in the vault, and a folder or
-tag scope filters that list before anything is read; notes left in scope are
-then read with `cachedRead` to find what can be sent. A content-source import on a
+`getMarkdownFiles()` returns every markdown path in the vault, and a folder scope
+filters that list before anything is read; a tag scope reads every note once and
+keeps those carrying the tag. Each note is read from disk, with its frontmatter and
+tags parsed from that read rather than Obsidian's cache, so a vault rewritten by
+another tool while Obsidian is open still sends what the files say. A content-source import on a
 book's own folder (its reading notes, all tagged with one book source) widens
-to every note carrying that book's source tag, wherever it sits. This runs only when you
+to every note carrying that book's source tag, wherever it sits, without reading
+the folder's notes a second time. This runs only when you
 invoke one of those commands, and it stops at a confirmation modal that names
 what it found - nothing leaves the machine until you approve it.
 
@@ -311,24 +314,33 @@ not be committed.
 
 ## Release
 
-Releases are driven by the version in `manifest.json`. Bump it with `npm
-version`, which updates `package.json`, `manifest.json`, and `versions.json`
-together so the three stay aligned:
+The tag sets the shipped version: no commit bumps `manifest.json` first. To
+release, cut the release branch, merge it into `main`, then tag the `main` merge
+commit with the version and push the tag:
 
 ```bash
-npm version patch    # or minor / major
-git push --follow-tags
+git tag 1.3.4 <main merge commit>
+git push origin 1.3.4
 ```
 
-On every push to `main`, the `Release Obsidian plugin` workflow reads the
-version from `manifest.json` and checks whether a release with that tag already
-exists. If one does, the workflow stops there, so ordinary pushes that do not
-change the version are a no-op. Otherwise it builds the plugin, attests build
-provenance, and opens a **draft** release tagged with the version, with
-`main.js`, `manifest.json`, and `styles.css` attached as assets.
+The tag must be `X.Y.Z`, or `X.Y.Z-suffix` (such as `1.3.4-beta.1`) for a
+pre-release; the workflow refuses any other tag. The `Release Obsidian plugin`
+workflow writes the tag's version into `manifest.json`, `package.json` and
+`versions.json` on the runner (`scripts/stamp-version.mjs`), builds the plugin,
+attests build provenance, and opens a **draft** release tagged with the version,
+with `main.js`, `manifest.json`, and `styles.css` attached as assets. Both
+`main.js` and the attached `manifest.json` report the tag's version. If a release
+with that tag already exists, the workflow stops there. To run it by hand, pick
+the tag, not a branch, under **Use workflow from**.
 
-Publish that draft to finish the release. Two rules matter for the Obsidian
-plugin review:
+Publish that draft to finish the release. Obsidian learns of an update from the
+`manifest.json` on `main`, so publishing a release that is not a pre-release
+runs the workflow again: it opens a pull request that sets `main`'s
+`manifest.json`, `package.json` and `versions.json` to the published version and
+merges it. That needs **Settings → Actions → General → Allow GitHub Actions to
+create and approve pull requests** turned on.
+
+Two rules matter for the Obsidian plugin review:
 
 - The tag must match the version exactly, with no `v` prefix.
 - `main.js` and `manifest.json` must be attached to the release as assets. The
