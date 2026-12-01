@@ -311,16 +311,16 @@ You gore.`,
 		expect(tauren?.lineages.map((lineage) => lineage.name)).toEqual(['Mulgore Tauren', 'Taunka']);
 	});
 
-	/** "Taun" sits inside "Tauren" and "Taunka", but the text never names it. */
-	it('takes no option whose name only ends inside a longer word', () => {
+	/** "Horn" starts "Hornsworn", which follows the list, but the text never names it. */
+	it('takes no option whose name only starts a longer word', () => {
 		const tauren = parseSpecies(
-			'# Tauren\n\n- **Size**: Medium\n\n## Traits\n\n### Tauren Lineage\n\nYou are a Mulgore Tauren or a Taunka.\n\n### Mulgore Tauren\n\nYou heal.\n\n### Taunka\n\nYou resist cold.\n\n### Taun\n\nYou bellow.',
+			'# Tauren\n\n- **Size**: Medium\n\n## Traits\n\n### Tauren Lineage\n\nYou are a Mulgore Tauren or a Taunka, and Hornsworn elders guide you.\n\n### Mulgore Tauren\n\nYou heal.\n\n### Taunka\n\nYou resist cold.\n\n### Horn\n\nYou gore.',
 			'tauren-wow',
 			'Tauren',
 		);
 
 		expect(tauren?.lineages.map((lineage) => lineage.name)).toEqual(['Mulgore Tauren', 'Taunka']);
-		expect(tauren?.traits.map((trait) => trait.name)).toEqual(['Tauren Lineage', 'Taun']);
+		expect(tauren?.traits.map((trait) => trait.name)).toEqual(['Tauren Lineage', 'Horn']);
 	});
 
 	/**
