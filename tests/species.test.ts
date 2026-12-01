@@ -374,6 +374,35 @@ You gore.`,
 		expect(tauren?.traits.map((trait) => trait.name)).toEqual(['Tauren Lineage']);
 	});
 
+	/** A `*` bullet is a bullet too, though stripping pairs one bullet's `*` with the next's. */
+	it('reads options the lineage text lists as star bullets', () => {
+		const tauren = parseSpecies(
+			'# Tauren\n\n- **Size**: Medium\n\n## Traits\n\n### Tauren Lineage\n\n* Mulgore Tauren\n* Highmountain Tauren\n* Taunka\n\n### Mulgore Tauren\n\nYou heal.\n\n### Highmountain Tauren\n\nYou can climb.\n\n### Taunka\n\nYou resist cold.',
+			'tauren-wow',
+			'Tauren',
+		);
+
+		expect(tauren?.lineages.map((lineage) => lineage.name)).toEqual([
+			'Mulgore Tauren',
+			'Highmountain Tauren',
+			'Taunka',
+		]);
+	});
+
+	it('reads bulleted options that start with an article', () => {
+		const tauren = parseSpecies(
+			'# Tauren\n\n- **Size**: Medium\n\n## Traits\n\n### Tauren Lineage\n\n- A Mulgore Tauren\n- An Highmountain Tauren\n- The Taunka\n\n### Mulgore Tauren\n\nYou heal.\n\n### Highmountain Tauren\n\nYou can climb.\n\n### Taunka\n\nYou resist cold.',
+			'tauren-wow',
+			'Tauren',
+		);
+
+		expect(tauren?.lineages.map((lineage) => lineage.name)).toEqual([
+			'Mulgore Tauren',
+			'Highmountain Tauren',
+			'Taunka',
+		]);
+	});
+
 	/** A table row starting with an option's name lists it, as a bullet does. */
 	it('reads options the lineage text lists as table rows', () => {
 		const tauren = parseSpecies(

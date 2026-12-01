@@ -132,25 +132,27 @@ function titlePattern(section: Section): string {
 /**
  * The traits of `run` the lineage trait's `body` lists together as a choice: two or more names
  * joined by commas, semicolons, slashes, "or" or "and" ("a Mulgore Tauren, a Highmountain Tauren or
- * a Taunka"), or two or more each starting a bullet or a table row, so a trait the text merely
+ * a Taunka"), or two or more each starting a bullet or a table row ("- A Taunka"), so a trait the text merely
  * mentions ("unlike your Hooves") stays a trait.
  * ponytail: two ordinary traits listed together ("your Hooves and Horns") still read as options;
  * tell them apart by the "choose" wording if a real note ever does that.
  */
-function listed(run: Section[], body: string): Section[] {
-	const text = stripMarkdownFromString(body);
+function listed(run: Section[], body: string, text: string): Section[] {
 	// Longest first, so a "Tauren Elder" option wins over a "Tauren" trait at the same place.
 	const alternatives = [...run].sort((a, b) => b.title.length - a.title.length).map(titlePattern).join('|');
 	const join = String.raw`(?:\s*[,;/]\s*(?:(?:or|and)\s+)?|\s+(?:or|and)\s+)(?:(?:an?|the)\s+)?`;
 	const lists = text.match(new RegExp(`(?:${alternatives})(?:${join}(?:${alternatives}))+`, 'gi')) ?? [];
 	const longest = lists.reduce((best, list) => (list.length > best.length ? list : best), '');
 	const joined = longest.match(new RegExp(alternatives, 'gi')) ?? [];
-	// Stripping drops the bullet and table markers, so the list lines are picked from the raw body.
-	const rows = body.split(/\r?\n/).filter((line) => /^\s*(?:[-*+]\s|\d+\.\s|\|)/.test(line));
+	// Stripping drops the bullet and table markers, so the list lines are picked from the raw body,
+	// and each is stripped alone: stripped together, one `*` bullet pairs with the next as italics.
+	const item = new RegExp(`^(?:(?:an?|the)\\s+)?(${alternatives})`, 'i');
 	const items = new Set(
-		stripMarkdownFromString(rows.join('\n'))
-			.match(new RegExp(`^(?:${alternatives})`, 'gim'))
-			?.map((match) => match.toLowerCase()),
+		body
+			.split(/\r?\n/)
+			.map((line) => /^\s*(?:[-*+]\s|\d+\.\s|\|)(.*)/.exec(line)?.[1])
+			.map((row) => (row === undefined ? null : item.exec(stripMarkdownFromString(row).trim())))
+			.flatMap((match) => (match?.[1] ? [match[1].toLowerCase()] : [])),
 	);
 	const picked = new Set([...joined.map((match) => match.toLowerCase()), ...(items.size > 1 ? items : [])]);
 	return run.filter((section) => picked.has(section.title.toLowerCase()));
@@ -181,7 +183,7 @@ function splitLineages(sections: Section[]): {
 	const after = sections.slice(at + 1);
 	const end = after.findIndex((section) => !new RegExp(titlePattern(section), 'i').test(text));
 	const run = end < 0 ? after : after.slice(0, end);
-	const lineages = nested.length > 0 ? nested : listed(run, named.body);
+	const lineages = nested.length > 0 ? nested : listed(run, named.body, text);
 	if (lineages.length === 0) return { traits: sections, lineages: [], lineageTrait: null };
 
 	const traits = sections
