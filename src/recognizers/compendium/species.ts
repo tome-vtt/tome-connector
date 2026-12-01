@@ -124,13 +124,41 @@ function leadText(body: string): string {
 	return (end < 0 ? lines : lines.slice(0, end)).join('\n').trim();
 }
 
+/** A pattern matching a section's title as whole words. */
+function name(section: Section): string {
+	return `\\b${section.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`;
+}
+
+/** Whether `within` names the section, whatever the case. */
+function names(section: Section, within: string): boolean {
+	return new RegExp(name(section), 'i').test(within);
+}
+
+/**
+ * The traits of `run` the text lists together as a choice: two or more names joined by commas,
+ * "or" or "and" ("a Mulgore Tauren, a Highmountain Tauren or a Taunka"), so a trait the text
+ * merely mentions ("unlike your Hooves") stays a trait.
+ * ponytail: two ordinary traits listed together ("your Hooves and Horns") still read as options;
+ * tell them apart by the "choose" wording if a real note ever does that.
+ */
+function listed(run: Section[], text: string): Section[] {
+	if (run.length < 2) return [];
+	// Longest first, so "Highmountain Tauren" wins over a "Tauren" trait at the same place.
+	const alternatives = [...run].sort((a, b) => b.title.length - a.title.length).map(name).join('|');
+	const join = String.raw`(?:\s*,\s*(?:(?:or|and)\s+)?|\s+(?:or|and)\s+)(?:(?:an?|the)\s+)?`;
+	const lists = text.match(new RegExp(`(?:${alternatives})(?:${join}(?:${alternatives}))+`, 'gi')) ?? [];
+	const longest = lists.reduce((best, list) => (list.length > best.length ? list : best), '');
+	return run.filter((section) => names(section, longest));
+}
+
 /**
  * Splits a lineage trait's options out of the traits.
  *
  * The options are the trait's own `####` sub-sections, or else the run of `###`
  * traits straight after it whose whole names its text gives ("a Mulgore Tauren,
  * a Highmountain Tauren or a Taunka"); the first trait it does not name ends the
- * run, so "lineage" never matches an `Age` trait.
+ * run, so "lineage" never matches an `Age` trait, and of the run only the names its text lists
+ * together as a choice are options (`listed`).
  * A lineage trait that sets no option apart - the 2024 Elf's table - stays a
  * plain trait, because Tome never reads a choice out of feature text.
  */
@@ -144,11 +172,11 @@ function splitLineages(sections: Section[]): {
 	if (!named) return { traits: sections, lineages: [], lineageTrait: null };
 
 	const nested = sectionsAtLevel(named.body, 4);
-	const names = (section: Section): boolean =>
-		new RegExp(`\\b${section.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(named.body);
+	const text = stripMarkdownFromString(named.body);
 	const after = sections.slice(at + 1);
-	const run = after.findIndex((section) => !names(section));
-	const lineages = nested.length > 0 ? nested : run < 0 ? after : after.slice(0, run);
+	const end = after.findIndex((section) => !names(section, text));
+	const run = end < 0 ? after : after.slice(0, end);
+	const lineages = nested.length > 0 ? nested : listed(run, text);
 	if (lineages.length === 0) return { traits: sections, lineages: [], lineageTrait: null };
 
 	const traits = sections
