@@ -132,27 +132,30 @@ function titlePattern(section: Section): string {
 /**
  * The traits of `run` the lineage trait's `body` lists together as a choice: two or more names
  * joined by commas, semicolons, slashes, "or" or "and" ("a Mulgore Tauren, a Highmountain Tauren or
- * a Taunka"), or two or more each starting a bullet or a table row ("- A Taunka"), so a trait the text merely
- * mentions ("unlike your Hooves") stays a trait.
+ * a Taunka"), each perhaps with a note in brackets, or two or more each starting a bullet or a table
+ * cell ("- A Taunka"), so a trait the text merely mentions ("unlike your Hooves") stays a trait.
  * ponytail: two ordinary traits listed together ("your Hooves and Horns") still read as options;
  * tell them apart by the "choose" wording if a real note ever does that.
  */
 function listed(run: Section[], body: string, text: string): Section[] {
 	// Longest first, so a "Tauren Elder" option wins over a "Tauren" trait at the same place.
 	const alternatives = [...run].sort((a, b) => b.title.length - a.title.length).map(titlePattern).join('|');
-	const join = String.raw`(?:\s*[,;/]\s*(?:(?:or|and)\s+)?|\s+(?:or|and)\s+)(?:(?:an?|the)\s+)?`;
+	const article = String.raw`(?:(?:an?|the)\s+)?`;
+	// A note in brackets may follow each name: "a Taunka (cold), a ...".
+	const join = String.raw`(?:\s*\([^)]*\))?(?:\s*[,;/]\s*(?:(?:or|and)\s+)?|\s+(?:or|and)\s+)${article}`;
 	const lists = text.match(new RegExp(`(?:${alternatives})(?:${join}(?:${alternatives}))+`, 'gi')) ?? [];
 	const longest = lists.reduce((best, list) => (list.length > best.length ? list : best), '');
 	const joined = longest.match(new RegExp(alternatives, 'gi')) ?? [];
 	// Stripping drops the bullet and table markers, so the list lines are picked from the raw body,
-	// and each is stripped alone: stripped together, one `*` bullet pairs with the next as italics.
-	const item = new RegExp(`^(?:(?:an?|the)\\s+)?(${alternatives})`, 'i');
+	// and each bullet or table cell is stripped alone: stripped together, one `*` bullet pairs with
+	// the next as italics.
+	const item = new RegExp(`^${article}(${alternatives})`, 'i');
 	const items = new Set(
-		body
-			.split(/\r?\n/)
-			.map((line) => /^\s*(?:[-*+]\s|\d+\.\s|\|)(.*)/.exec(line)?.[1])
-			.map((row) => (row === undefined ? null : item.exec(stripMarkdownFromString(row).trim())))
-			.flatMap((match) => (match?.[1] ? [match[1].toLowerCase()] : [])),
+		body.split(/\r?\n/).flatMap((line) => {
+			const row = /^\s*(?:[-*+]\s|\d+\.\s|(\|))(.*)/.exec(line);
+			const cells = !row ? [] : row[1] ? (row[2] ?? '').split('|') : [row[2] ?? ''];
+			return cells.flatMap((cell) => item.exec(stripMarkdownFromString(cell).trim())?.[1]?.toLowerCase() ?? []);
+		}),
 	);
 	const picked = new Set([...joined.map((match) => match.toLowerCase()), ...(items.size > 1 ? items : [])]);
 	return run.filter((section) => picked.has(section.title.toLowerCase()));
