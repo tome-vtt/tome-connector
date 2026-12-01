@@ -137,8 +137,10 @@ function titlePattern(section: Section): string {
 function offered(run: Section[], text: string): Section[] {
 	// Longest first, so "Tauren" inside a "Mulgore Tauren" mention is no mention of a "Tauren" trait.
 	const alternatives = [...run].sort((a, b) => b.title.length - a.title.length).map(titlePattern).join('|');
-	const mentions = text.matchAll(new RegExp(`(\\byour\\s+)?(${alternatives})`, 'gi'));
-	const picked = new Set([...mentions].filter((mention) => !mention[1]).map((mention) => mention[2]?.toLowerCase()));
+	const mentions = text.matchAll(new RegExp(`(?<your>\\byour\\s+)?(?<name>${alternatives})`, 'gi'));
+	const picked = new Set(
+		[...mentions].filter((mention) => !mention.groups?.your).map((mention) => mention.groups?.name?.toLowerCase()),
+	);
 	const options = run.filter((section) => picked.has(section.title.toLowerCase()));
 	return options.length > 1 ? options : [];
 }
