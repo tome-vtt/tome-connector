@@ -482,6 +482,30 @@ You gore.`,
 		expect(tauren?.traits.map((trait) => trait.name)).toEqual(['Tauren Lineage', 'Hooves']);
 	});
 
+	/** A wikilink may show other words than the option's name: the link's page or heading still names it. */
+	it('reads options written as wikilinks that show other text or point at a heading', () => {
+		const tauren = parseSpecies(
+			'# Tauren\n\n- **Size**: Medium\n\n## Traits\n\n### Tauren Lineage\n\nYou are a [[Mulgore Tauren|mulgore]] or a [[Tauren#Taunka]].\n\n### Mulgore Tauren\n\nYou heal.\n\n### Taunka\n\nYou resist cold.',
+			'tauren-wow',
+			'Tauren',
+		);
+
+		expect(tauren?.lineages.map((lineage) => lineage.name)).toEqual(['Mulgore Tauren', 'Taunka']);
+		expect(tauren?.traits.map((trait) => trait.name)).toEqual(['Tauren Lineage']);
+	});
+
+	/** "your" before a wikilink keeps its trait a trait, whichever of the link's names is the trait's. */
+	it('keeps an ordinary trait "your" introduces as a wikilink among the traits', () => {
+		const tauren = parseSpecies(
+			'# Tauren\n\n- **Size**: Medium\n\n## Traits\n\n### Tauren Lineage\n\nYour [[Hooves|hard feet]] and your [[horns-page|Horns]] are strong. You are a Mulgore Tauren or a Taunka.\n\n### Hooves\n\nYou have hooves.\n\n### Horns\n\nYou gore.\n\n### Mulgore Tauren\n\nYou heal.\n\n### Taunka\n\nYou resist cold.',
+			'tauren-wow',
+			'Tauren',
+		);
+
+		expect(tauren?.lineages.map((lineage) => lineage.name)).toEqual(['Mulgore Tauren', 'Taunka']);
+		expect(tauren?.traits.map((trait) => trait.name)).toEqual(['Tauren Lineage', 'Hooves', 'Horns']);
+	});
+
 	/** Every option the lineage text names is sent, however the text sets them out. */
 	it.each([
 		['one option per sentence', 'A Mulgore Tauren heals. A Highmountain Tauren climbs. A Taunka resists cold.'],
