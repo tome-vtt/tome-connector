@@ -37,6 +37,7 @@ export type CliNoteType =
  */
 export function cliTags(tags: unknown): string[] {
 	const strings = asStrings(tags);
+	// `find` skips the empty prefix of a bare source tag, leaving `ttrpg-cli/` to the fallback.
 	const prefix = strings.map((tag) => /^(.*?)compendium\/src\//.exec(tag)?.[1]).find((found) => found);
 	return strings.map((tag) =>
 		prefix !== undefined && tag.startsWith(prefix) ? tag.slice(prefix.length) : tag.replace(/^ttrpg-cli\//, ''),

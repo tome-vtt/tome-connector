@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { cliNoteType, isImportable } from '../src/recognizers/compendium/cliNote';
+import { cliNoteType, cliTags, isImportable } from '../src/recognizers/compendium/cliNote';
 
 describe('cliNoteType', () => {
 	it.each([
@@ -82,9 +82,9 @@ describe('cliNoteType', () => {
 	});
 
 	/**
-	 * `ttrpg-convert-cli` writes the `ttrpg-cli/` prefix only when the vault's
-	 * `tagPrefix` asks for it. Without it the same tags arrive bare, and must name
-	 * the same types.
+	 * `ttrpg-convert-cli` writes whatever `tagPrefix` the vault asks for, or none,
+	 * on every tag, `compendium/src/` included. The same tags must name the same
+	 * types under any prefix, and under `ttrpg-cli/` even beside a bare source tag.
 	 */
 	it.each([
 		['monster/legendary-group', 'json5e-note', 'legendary-group'],
@@ -93,26 +93,12 @@ describe('cliNoteType', () => {
 		['vehicle/type/ship', 'json5e-object', 'vehicle'],
 		['optional-feature/ei', 'json5e-feat', 'optional-feature'],
 		['subclass/barbarian/berserker', 'json5e-class', 'subclass'],
-	])('reads %s as the same type with or without the ttrpg-cli/ prefix', (tag, cssClass, expected) => {
-		for (const tags of [[`ttrpg-cli/${tag}`], [tag]]) {
-			expect(cliNoteType({ cssclasses: [cssClass], tags: ['compendium/src/5e/xphb', ...tags] })).toBe(expected);
-		}
-	});
-
-	/**
-	 * `tagPrefix` takes any value, not only `ttrpg-cli/`. The converter puts it on
-	 * every tag, `compendium/src/` included, which is how the reader learns it.
-	 */
-	it.each([
-		['monster/legendary-group', 'json5e-note', 'legendary-group'],
-		['monster/type/aberration', 'json5e-object', 'creature'],
-		['object/type/siege-weapon', 'json5e-object', 'object'],
-		['vehicle/type/ship', 'json5e-object', 'vehicle'],
-		['optional-feature/ei', 'json5e-feat', 'optional-feature'],
-		['subclass/barbarian/berserker', 'json5e-class', 'subclass'],
-	])('reads %s as the same type under a custom tag prefix', (tag, cssClass, expected) => {
-		for (const prefix of ['5e/', 'my/vault/']) {
-			const tags = [`${prefix}compendium/src/5e/xphb`, `${prefix}${tag}`];
+	])('reads %s as the same type whatever the tag prefix', (tag, cssClass, expected) => {
+		const tagLists = [
+			['compendium/src/5e/xphb', `ttrpg-cli/${tag}`],
+			...['', 'ttrpg-cli/', '5e/', 'my/vault/'].map((prefix) => [`${prefix}compendium/src/5e/xphb`, `${prefix}${tag}`]),
+		];
+		for (const tags of tagLists) {
 			expect(cliNoteType({ cssclasses: [cssClass], tags })).toBe(expected);
 		}
 	});
@@ -139,6 +125,17 @@ describe('cliNoteType', () => {
 	/** Obsidian gives back a bare string when the user wrote one. */
 	it('accepts cssclasses written as a string', () => {
 		expect(cliNoteType({ cssclasses: 'json5e-monster' })).toBe('creature');
+	});
+});
+
+describe('cliTags', () => {
+	/** The learnt prefix comes off only the tags that carry it. */
+	it('leaves a tag without the custom prefix as it is', () => {
+		expect(cliTags(['5e/compendium/src/5e/xphb', '5e/feat', 'homebrew'])).toEqual([
+			'compendium/src/5e/xphb',
+			'feat',
+			'homebrew',
+		]);
 	});
 });
 
