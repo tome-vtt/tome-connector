@@ -99,6 +99,24 @@ describe('cliNoteType', () => {
 		}
 	});
 
+	/**
+	 * `tagPrefix` takes any value, not only `ttrpg-cli/`. The converter puts it on
+	 * every tag, `compendium/src/` included, which is how the reader learns it.
+	 */
+	it.each([
+		['monster/legendary-group', 'json5e-note', 'legendary-group'],
+		['monster/type/aberration', 'json5e-object', 'creature'],
+		['object/type/siege-weapon', 'json5e-object', 'object'],
+		['vehicle/type/ship', 'json5e-object', 'vehicle'],
+		['optional-feature/ei', 'json5e-feat', 'optional-feature'],
+		['subclass/barbarian/berserker', 'json5e-class', 'subclass'],
+	])('reads %s as the same type under a custom tag prefix', (tag, cssClass, expected) => {
+		for (const prefix of ['5e/', 'my/vault/']) {
+			const tags = [`${prefix}compendium/src/5e/xphb`, `${prefix}${tag}`];
+			expect(cliNoteType({ cssclasses: [cssClass], tags })).toBe(expected);
+		}
+	});
+
 	/** An older vault still reads correctly, which is why the stale class stays mapped. */
 	it('still reads a creature from an older vault', () => {
 		expect(cliNoteType({ cssclasses: ['json5e-monster'] })).toBe('creature');

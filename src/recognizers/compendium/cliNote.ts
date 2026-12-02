@@ -26,14 +26,21 @@ export type CliNoteType =
 	| 'index';
 
 /**
- * The CLI's tags with its optional `ttrpg-cli/` prefix removed.
+ * The CLI's tags with the converter's tag prefix removed.
  *
- * The prefix is the converter's `tagPrefix` setting, so one vault reads
- * `ttrpg-cli/subclass/barbarian/berserker` and another `subclass/barbarian/berserker`
- * for the same note. Every reader matches the bare form.
+ * The prefix is the converter's `tagPrefix` setting and takes any value, so one
+ * vault reads `ttrpg-cli/subclass/barbarian/berserker`, another
+ * `5e/subclass/barbarian/berserker` and a third `subclass/barbarian/berserker` for
+ * the same note. The converter puts it on every tag, so it is learnt from the
+ * note's own `compendium/src/` tag; `ttrpg-cli/`, the usual value, is removed
+ * either way. Every reader matches the bare form.
  */
 export function cliTags(tags: unknown): string[] {
-	return asStrings(tags).map((tag) => tag.replace(/^ttrpg-cli\//, ''));
+	const strings = asStrings(tags);
+	const prefix = strings.map((tag) => /^(.*?)compendium\/src\//.exec(tag)?.[1]).find((found) => found);
+	return strings.map((tag) =>
+		prefix !== undefined && tag.startsWith(prefix) ? tag.slice(prefix.length) : tag.replace(/^ttrpg-cli\//, ''),
+	);
 }
 
 /**
