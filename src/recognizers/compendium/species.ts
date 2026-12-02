@@ -117,6 +117,9 @@ function readTraits(sections: Section[]): SpeciesTrait[] {
 
 const LINEAGE_TRAIT = /\blineage\b/i;
 
+/** `[[page#heading|alias]]`, capturing the page and the heading. */
+const WIKILINK = /\[\[([^\]|#]+)(?:#([^\]|]*))?(?:\|[^\]]+)?\]\]/g;
+
 /** A section's text before its first sub-heading. */
 function leadText(body: string): string {
 	const lines = body.split(/\r?\n/);
@@ -134,12 +137,14 @@ function titlePattern(section: Section): string {
  * trait it only introduces with "your" ("unlike your Hooves"), which the character always has.
  * One name is no choice, so a lone named trait stays a trait.
  */
-function offered(run: Section[], text: string): Section[] {
+function offered(run: Section[], texts: string[]): Section[] {
 	// Longest first, so "Tauren" inside a "Mulgore Tauren" mention is no mention of a "Tauren" trait.
 	const alternatives = [...run].sort((a, b) => b.title.length - a.title.length).map(titlePattern).join('|');
-	const mentions = text.matchAll(new RegExp(`(?<your>\\byour\\s+)?(?<name>${alternatives})`, 'gi'));
+	const mentions = texts.flatMap((text) => [
+		...text.matchAll(new RegExp(`(?<your>\\byour\\s+)?(?<name>${alternatives})`, 'gi')),
+	]);
 	const picked = new Set(
-		[...mentions].filter((mention) => !mention.groups?.your).map((mention) => mention.groups?.name?.toLowerCase()),
+		mentions.filter((mention) => !mention.groups?.your).map((mention) => mention.groups?.name?.toLowerCase()),
 	);
 	const options = run.filter((section) => picked.has(section.title.toLowerCase()));
 	return options.length > 1 ? options : [];
@@ -166,11 +171,19 @@ function splitLineages(sections: Section[]): {
 	if (!named) return { traits: sections, lineages: [], lineageTrait: null };
 
 	const nested = sectionsAtLevel(named.body, 4);
-	const text = stripMarkdownFromString(named.body);
+	// Stripping shows a wikilink's alias, so the text is also read with each link as the page it
+	// points at, then as its heading: `[[Mulgore Tauren|mulgore]]` and `[[Tauren#Taunka]]` still name their option.
+	const texts = [
+		named.body,
+		named.body.replace(WIKILINK, (_link, page: string) => page),
+		named.body.replace(WIKILINK, (_link, _page: string, heading?: string) => heading ?? ''),
+	].map(stripMarkdownFromString);
 	const after = sections.slice(at + 1);
-	const end = after.findIndex((section) => !new RegExp(titlePattern(section), 'i').test(text));
+	const end = after.findIndex(
+		(section) => !texts.some((text) => new RegExp(titlePattern(section), 'i').test(text)),
+	);
 	const run = end < 0 ? after : after.slice(0, end);
-	const lineages = nested.length > 0 ? nested : offered(run, text);
+	const lineages = nested.length > 0 ? nested : offered(run, texts);
 	if (lineages.length === 0) return { traits: sections, lineages: [], lineageTrait: null };
 
 	const traits = sections
