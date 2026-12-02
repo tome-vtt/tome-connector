@@ -171,11 +171,13 @@ function splitLineages(sections: Section[]): {
 	if (!named) return { traits: sections, lineages: [], lineageTrait: null };
 
 	const nested = sectionsAtLevel(named.body, 4);
-	// Stripping shows a wikilink's alias, so the text is read a second time with each link as
-	// the page or heading it points at: `[[Mulgore Tauren|mulgore]]` still names its option.
-	const texts = [named.body, named.body.replace(WIKILINK, (_link, page: string, heading?: string) => heading || page)].map(
-		stripMarkdownFromString,
-	);
+	// Stripping shows a wikilink's alias, so the text is also read with each link as the page it
+	// points at, then as its heading: `[[Mulgore Tauren|mulgore]]` and `[[Tauren#Taunka]]` still name their option.
+	const texts = [
+		named.body,
+		named.body.replace(WIKILINK, (_link, page: string) => page),
+		named.body.replace(WIKILINK, (_link, _page: string, heading?: string) => heading ?? ''),
+	].map(stripMarkdownFromString);
 	const after = sections.slice(at + 1);
 	const end = after.findIndex(
 		(section) => !texts.some((text) => new RegExp(titlePattern(section), 'i').test(text)),
