@@ -180,7 +180,7 @@ const bookFolder = (name: string) => ({
 	folder: { path: `compendium/books/${name}`, name },
 });
 
-describe.each(['ttrpg-cli/', ''])('scanCompendium on a book folder (tag prefix "%s")', (prefix) => {
+describe.each(['ttrpg-cli/', '', '5e/'])('scanCompendium on a book folder (tag prefix "%s")', (prefix) => {
 	it("imports the book's entries from every folder, and no other book's", async () => {
 		const scan = await scanCompendium(twoBookVault(prefix), bookFolder('players-handbook-2024'));
 		const report = scan.assemble({ includeSrdContent: true });
