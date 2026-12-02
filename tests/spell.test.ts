@@ -225,6 +225,13 @@ describe('parseSpell', () => {
 		expect({ level, school, classes }).toEqual({ level: 3, school: 'evocation', classes: ['bard', 'sorcerer', 'wizard'] });
 	});
 
+	it('reads the same details from tags under a custom prefix', () => {
+		const custom = { ...frontmatter, tags: frontmatter.tags.map((tag) => tag.replace(/^ttrpg-cli\//, '5e/')) };
+		const { level, school, classes } = parseSpell(fireball, custom, 'fireball-xphb', 'Fireball') ?? {};
+
+		expect({ level, school, classes }).toEqual({ level: 3, school: 'evocation', classes: ['bard', 'sorcerer', 'wizard'] });
+	});
+
 	/**
 	 * Compared field by field against `srd-2024-characters.json`'s own Fireball,
 	 * which was generated from structured data rather than scraped. Everything the
