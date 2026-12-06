@@ -69,6 +69,19 @@ describe('stamp-version', () => {
 	});
 
 	it.each([
+		['multi-digit numbers', '10.20.30'],
+		['zero numbers', '0.0.0'],
+		['a hyphen inside the suffix', '1.2.3-rc-1'],
+	])('accepts a tag with %s and stamps it in every file', (_, tag) => {
+		const result = stamp(tag);
+
+		expect(result.status).toBe(0);
+		expect(read('manifest.json').version).toBe(tag);
+		expect(read('package.json').version).toBe(tag);
+		expect(read('versions.json')).toEqual({ '1.0.0': '1.11.4', [tag]: '1.11.4' });
+	});
+
+	it.each([
 		['a leading v', 'v1.2.3'],
 		['a missing patch number', '1.2'],
 		['a leading zero', '01.2.3'],
@@ -98,8 +111,9 @@ describe('stamp-version', () => {
 	it('replaces the minAppVersion of a version stamped before, so a re-stamp is not stale', () => {
 		write('versions.json', { '1.0.0': '1.11.4', '1.2.3': '1.10.0' });
 
-		stamp('1.2.3');
+		const result = stamp('1.2.3');
 
+		expect(result.status).toBe(0);
 		expect(read('versions.json')).toEqual({ '1.0.0': '1.11.4', '1.2.3': '1.11.4' });
 	});
 
