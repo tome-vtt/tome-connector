@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import process from 'node:process';
@@ -77,6 +77,11 @@ describe('stamp-version', () => {
 		['a suffix starting with a dot', '1.2.3-.x'],
 		['an empty suffix', '1.2.3-'],
 		['shell text', '1.2.3$(touch pwned)'],
+		['shell text after a valid suffix start', '1.2.3-a$(x)'],
+		['a newline and a second line', '1.2.3\nx=1'],
+		['a trailing newline', '1.2.3\n'],
+		['a refs/tags/ prefix', 'refs/tags/1.2.3'],
+		['build metadata', '1.2.3+build'],
 		['a branch name', 'main'],
 		['an empty tag', ''],
 	])('refuses a tag with %s and leaves the files alone', (_, tag) => {
@@ -87,6 +92,15 @@ describe('stamp-version', () => {
 		expect(read('manifest.json').version).toBe('1.0.0');
 		expect(read('package.json').version).toBe('1.0.0');
 		expect(read('versions.json')).toEqual({ '1.0.0': '1.11.4' });
+		expect(existsSync(join(dir, 'output'))).toBe(false);
+	});
+
+	it('replaces the minAppVersion of a version stamped before, so a re-stamp is not stale', () => {
+		write('versions.json', { '1.0.0': '1.11.4', '1.2.3': '1.10.0' });
+
+		stamp('1.2.3');
+
+		expect(read('versions.json')).toEqual({ '1.0.0': '1.11.4', '1.2.3': '1.11.4' });
 	});
 
 	it('stamps without GITHUB_OUTPUT, as on a local run', () => {
