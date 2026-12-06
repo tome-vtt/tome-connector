@@ -21,7 +21,7 @@ export type SyncScope =
 	| { kind: 'tag'; tag: string }
 	/**
 	 * Every note carrying a book's source tag, wherever it sits. `tag` is the bare
-	 * `compendium/src/...` form, matched with or without the `ttrpg-cli/` prefix;
+	 * `compendium/src/...` form, matched under whatever tag prefix the converter used;
 	 * `folder` is the book's own folder and `title` its name, both from that folder.
 	 */
 	| { kind: 'book'; folder: { path: string; name: string }; title: string; tag: string };

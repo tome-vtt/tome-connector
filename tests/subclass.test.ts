@@ -91,6 +91,10 @@ describe('parentClassSlug', () => {
 	it('reads the parent class from a tag without the ttrpg-cli/ prefix', () => {
 		expect(parentClassSlug({ tags: ['compendium/src/5e/xphb', 'subclass/barbarian/berserker'] })).toBe('barbarian');
 	});
+
+	it('reads the parent class from a tag under a custom prefix', () => {
+		expect(parentClassSlug({ tags: ['5e/compendium/src/5e/xphb', '5e/subclass/barbarian/berserker'] })).toBe('barbarian');
+	});
 });
 
 describe('parentClassKey', () => {
