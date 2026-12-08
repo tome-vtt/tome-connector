@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/tome-vtt/Spider/master/schema/silk.schema.json
 # Spider drives this repository. Every field is Spider's docs/spec/pipeline-config.md § 3's.
 # Spider reads this file from releaseBranch (main), so a change here takes effect once it reaches main.
-# A push to main runs release.yml, which publishes only when manifest.json's version is new.
+# A pushed release/vX.Y.Z branch gets its version commit from release-version.yml; an X.Y.Z tag runs release.yml.
 # No `plugin` key: jobs run the plugin of whatever Spider release the control plane runs.
 version: 1
 
