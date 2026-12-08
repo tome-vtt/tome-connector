@@ -357,7 +357,8 @@
 	padding: 8px 0;
 }
 
-.tome-connector-adventure-cover-option {
+/* `button.` matches the specificity of Obsidian's own button rules, so this reset wins. */
+button.tome-connector-adventure-cover-option {
 	display: flex;
 	flex-direction: column;
 	align-items: center;
@@ -366,10 +367,21 @@
 	border-radius: 4px;
 	cursor: pointer;
 	text-align: center;
+	/* A button for the keyboard, drawn as a picture tile rather than Obsidian's default button. */
+	height: auto;
+	font: inherit;
+	color: inherit;
+	white-space: normal;
+	background: transparent;
+	box-shadow: none;
 }
 
-.tome-connector-adventure-cover-option:hover {
+button.tome-connector-adventure-cover-option:hover {
 	background: var(--background-modifier-hover);
+}
+
+button.tome-connector-adventure-cover-option:focus-visible {
+	box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
 }
 
 .tome-connector-adventure-cover-option .tome-connector-adventure-thumb {

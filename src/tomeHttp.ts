@@ -113,10 +113,12 @@ export function createTomeHttp(transport: TomeTransport) {
 		/**
 		 * For the endpoints that take a file beside their fields. The caller builds the
 		 * body with `encodeForm`, because `requestUrl` takes only
-		 * `string | ArrayBuffer`.
+		 * `string | ArrayBuffer`. `text` is the answer's body, for a caller that reads more than the id.
 		 */
-		postMultipart: async (target: TomeTarget, body: ArrayBuffer, contentType: string) =>
-			(await send(transport, target, { body, contentType })).result,
+		postMultipart: async (target: TomeTarget, body: ArrayBuffer, contentType: string) => {
+			const { result, text } = await send(transport, target, { body, contentType });
+			return { ...result, text };
+		},
 		/** A GET whose body is JSON, e.g. the campaign list. The shape is the caller's to check. */
 		getJson: <T>(target: TomeTarget) => readJson<T>(send(transport, target)),
 		/** A JSON POST whose answer is itself JSON, e.g. the adventure import. */

@@ -20,24 +20,38 @@ const shown = {
 	fields: new Map<string, Field>(),
 	toggles: new Map<string, Toggle>(),
 	buttons: new Map<string, () => void>(),
+	/** Clickable rows, such as the cover picker's pictures, by their label. */
+	options: new Map<string, () => void>(),
 };
 const notices: string[] = [];
 let opened: () => void = () => undefined;
 
 vi.mock('obsidian', () => {
 	const element = (): Record<string, unknown> => {
+		/** The text of the last span inside, which names a picture button such as a cover option. */
+		let label: string | undefined;
 		const el: Record<string, unknown> = {
+			label: () => label,
 			empty: () => undefined,
-			createDiv: () => el,
-			createEl: (_tag: string, info?: { text?: string }) => {
+			// Only a button is clickable here: a clickable div could not be reached by keyboard.
+			addEventListener: () => undefined,
+			createDiv: () => element(),
+			createEl: (tag: string, info?: { text?: string }) => {
 				if (info?.text !== undefined) shown.texts.push(info.text);
+				if (tag === 'span') label = info?.text;
 				const child = element();
 				child.addEventListener = (_type: string, listener: () => void) => {
+					if (tag !== 'button') return;
 					if (info?.text !== undefined) shown.buttons.set(info.text, listener);
+					else {
+						const name = (child.label as () => string | undefined)();
+						if (name !== undefined) shown.options.set(name, listener);
+					}
 				};
 				return child;
 			},
 		};
+		el.createSpan = (info?: { text?: string }) => (el.createEl as (tag: string, info?: unknown) => unknown)('span', info);
 		return el;
 	};
 
@@ -51,6 +65,7 @@ vi.mock('obsidian', () => {
 			shown.fields.clear();
 			shown.toggles.clear();
 			shown.buttons.clear();
+			shown.options.clear();
 			this.onOpen();
 			opened();
 		}
@@ -118,8 +133,18 @@ vi.mock('obsidian', () => {
 		}
 	}
 
-	return { Modal, Setting, Notice };
+	return { Modal, Setting, Notice, normalizePath: (path: string) => path };
 });
+
+/** The vault's pictures, and the cover read for each upload as `readImageAsDataUri` would read it. */
+const pictures = new Set<string>();
+const coversRead: { path: string; kind: string; downscale: boolean }[] = [];
+vi.mock('../src/tomeImageEmbedding', () => ({
+	readImageAsDataUri: (_app: unknown, path: string, kind: string, downscale: boolean) => {
+		coversRead.push({ path, kind, downscale });
+		return Promise.resolve('data:image/webp;base64,UklGRg==');
+	},
+}));
 
 vi.mock('../src/tomeProgressNotice', () => ({
 	TomeProgressNotice: class {
@@ -131,11 +156,13 @@ vi.mock('../src/tomeConnectorSettings', () => ({ getApiKey: () => '' }));
 
 /** Each request body as text, its form parts readable by eye. */
 const posted: string[] = [];
+/** What Tome answers an import with. */
+let answer = '{}';
 vi.mock('../src/tomeApiClient', () => ({
 	tomeHttp: {
 		postMultipart: (_request: unknown, body: ArrayBuffer) => {
 			posted.push(new TextDecoder().decode(body));
-			return Promise.resolve({ ok: true, status: 201, body: '{}' });
+			return Promise.resolve({ ok: true, status: 201, id: null, message: null, retryable: false, text: answer });
 		},
 	},
 }));
@@ -175,7 +202,17 @@ vi.mock('../src/vaultNotes', () => ({ vaultNotes: () => vault }));
 const { runContentImport } = await import('../src/importContentSource');
 const { describeReadKinds } = await import('../src/recognizers/compendium/package');
 
-const plugin = { app: {}, settings: { baseUrl: 'http://tome.test' } } as unknown as TomeConnectorPlugin;
+/** Enough of the app for the cover row: link resolution over {@link pictures}, and thumbnail URLs. */
+const app = {
+	metadataCache: {
+		getFirstLinkpathDest: (link: string) => (pictures.has(link) ? { path: link } : null),
+	},
+	vault: { adapter: { getResourcePath: (path: string) => `app://vault/${path}` } },
+};
+const plugin = {
+	app,
+	settings: { baseUrl: 'http://tome.test', downscaleImages: true },
+} as unknown as TomeConnectorPlugin;
 
 /** Resolves when the dialog next opens, first time or reopened by a toggle. */
 function nextOpen(): Promise<void> {
@@ -200,6 +237,8 @@ describe('Import a content source', () => {
 	beforeEach(() => {
 		notices.length = 0;
 		posted.length = 0;
+		coversRead.length = 0;
+		answer = '{}';
 	});
 
 	// One import at a time: a test that fails with the dialog open must still close it.
@@ -404,5 +443,152 @@ describe('Import a content source', () => {
 		await reopened;
 		expect(shown.texts.join('\n')).toContain('1 feat');
 		expect(shown.texts.join('\n')).not.toContain('more are SRD content');
+	});
+});
+
+describe("A book's cover", () => {
+	let run: Promise<void> = Promise.resolve();
+	const book = 'compendium/books/players-handbook-2024';
+	const bookScope = { kind: 'folder' as const, folder: { path: book, name: 'players-handbook-2024' } };
+
+	beforeEach(() => {
+		notices.length = 0;
+		posted.length = 0;
+		coversRead.length = 0;
+		answer = '{}';
+		// Scene art first in the book, a map, and the converter's cover file last: the filename wins.
+		for (const path of [`${book}/img/dawn.webp`, `${book}/img/realm-map.webp`, `${book}/img/cover.webp`]) {
+			pictures.add(path);
+		}
+		files[`${book}/intro.md`] = {
+			cssclass: 'json5e-note',
+			tags: ['ttrpg-cli/compendium/src/5e/xphb'],
+			content:
+				`# Introduction\n\n![Adventurers at dawn](${book}/img/dawn.webp)\n\n` +
+				`![The realm map](${book}/img/realm-map.webp)\n\n![Front cover](${book}/img/cover.webp)`,
+		};
+		// Book content Tome does not already provide, so the dialog has something to import.
+		files['CLI/feats/musician-xphb.md'] = {
+			cssclass: 'json5e-feat',
+			tags: ['ttrpg-cli/compendium/src/5e/xphb'],
+			content: "# Musician\n*Source: Player's Handbook (2024) p. 202*\n\nYou gain the following benefits.\n\n**Encouraging Song.** You play.",
+		};
+	});
+
+	afterEach(async () => {
+		(shown.buttons.get('Cancel') ?? shown.buttons.get('Close'))?.();
+		await run;
+		pictures.clear();
+		delete files[`${book}/intro.md`];
+		delete files['CLI/feats/musician-xphb.md'];
+	});
+
+	async function openImport(scope: Parameters<typeof runContentImport>[1]): Promise<void> {
+		const open = nextOpen();
+		run = runContentImport(plugin, scope);
+		await open;
+	}
+
+	async function importIt(): Promise<void> {
+		type('Licence', 'own-work');
+		shown.buttons.get('Import')?.();
+		await run;
+	}
+
+	it('opens on the cover-named picture, and sends it downscaled as cover art', async () => {
+		await openImport(bookScope);
+
+		expect(shown.texts).toContain('Cover image');
+		expect(shown.texts).toContain('Front cover');
+		expect(shown.texts).not.toContain('No cover');
+		expect(shown.buttons.has('Change...')).toBe(true);
+
+		await importIt();
+
+		expect(coversRead).toEqual([{ path: `${book}/img/cover.webp`, kind: 'cover', downscale: true }]);
+		expect(posted[0]).toContain('name="cover"; filename="cover.webp"');
+	});
+
+	it('sends the cover at full size when downscaling is switched off', async () => {
+		const settings = plugin.settings as { downscaleImages: boolean };
+		settings.downscaleImages = false;
+		try {
+			await openImport(bookScope);
+			await importIt();
+		} finally {
+			settings.downscaleImages = true;
+		}
+
+		expect(coversRead).toEqual([{ path: `${book}/img/cover.webp`, kind: 'cover', downscale: false }]);
+	});
+
+	it('sends no cover once "No cover" is chosen', async () => {
+		await openImport(bookScope);
+
+		shown.buttons.get('Change...')?.();
+		shown.buttons.get('No cover')?.();
+		// The row as redrawn after the click.
+		expect(shown.texts.slice(shown.texts.lastIndexOf('Cover image'))).toEqual(['Cover image', 'No cover', 'Change...']);
+
+		await importIt();
+
+		expect(coversRead).toEqual([]);
+		expect(posted).toHaveLength(1);
+		expect(posted[0]).not.toContain('name="cover"');
+	});
+
+	it('sends the picture chosen under "Change..." instead of the default', async () => {
+		await openImport(bookScope);
+
+		shown.buttons.get('Change...')?.();
+		shown.options.get('Adventurers at dawn')?.();
+		expect(shown.texts.slice(shown.texts.lastIndexOf('Cover image'))).toEqual([
+			'Cover image',
+			'Adventurers at dawn',
+			'Change...',
+		]);
+
+		await importIt();
+
+		expect(coversRead).toEqual([{ path: `${book}/img/dawn.webp`, kind: 'cover', downscale: true }]);
+	});
+
+	it('keeps the chosen cover when a toggle reopens the dialog', async () => {
+		await openImport(bookScope);
+		shown.buttons.get('Change...')?.();
+		shown.buttons.get('No cover')?.();
+
+		const reopened = nextOpen();
+		flip('Include SRD content');
+		await reopened;
+
+		expect(shown.texts).toContain('No cover');
+		expect(shown.texts).not.toContain('Front cover');
+	});
+
+	it.each([
+		['a folder', { kind: 'folder' as const, folder: { path: 'CLI/feats', name: 'feats' } }],
+		['a tag', { kind: 'tag' as const, tag: 'ttrpg-cli/compendium/src/5e/xphb' }],
+	])('shows "No cover" and sends none for %s with no pictures', async (_name, scope) => {
+		await openImport(scope);
+
+		expect(shown.texts).toContain('No cover');
+		expect(shown.buttons.has('Change...')).toBe(false);
+
+		await importIt();
+
+		expect(posted).toHaveLength(1);
+		expect(posted[0]).not.toContain('name="cover"');
+	});
+
+	it('still reports the import, with the warning, when Tome refuses the cover', async () => {
+		answer = '{"id":"1","coverRefusal":{"message":"The cover was not saved: it is not a picture."}}';
+		await openImport(bookScope);
+
+		await importIt();
+
+		expect(notices).toHaveLength(1);
+		expect(notices[0]).toContain('Tome connector: imported');
+		expect(notices[0]).toContain('The cover was not saved: it is not a picture.');
 	});
 });

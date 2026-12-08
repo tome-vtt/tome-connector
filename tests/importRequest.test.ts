@@ -150,3 +150,23 @@ describe('buildImportRequest', () => {
 		expect(form.get('name')).toBe('Ördögök – 魔法');
 	});
 });
+
+describe('buildImportRequest with a cover', () => {
+	// A 1x1 PNG, as `readImageAsDataUri` hands it over.
+	const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+	it('sends the chosen cover as the cover file part', async () => {
+		const cover = (await parse(await buildImportRequest(manifest, contentPackage, png))).get('cover') as File;
+
+		expect(cover.name).toBe('cover.png');
+		expect(cover.type).toBe('image/png');
+		expect(new Uint8Array(await cover.arrayBuffer()).slice(1, 4)).toEqual(new TextEncoder().encode('PNG'));
+	});
+
+	it('sends no cover field when none is chosen', async () => {
+		const form = await parse(await buildImportRequest(manifest, contentPackage, null));
+
+		expect(form.has('cover')).toBe(false);
+		expect(form.has('file')).toBe(true);
+	});
+});

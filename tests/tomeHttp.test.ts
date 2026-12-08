@@ -178,7 +178,7 @@ describe('postMultipart', () => {
 			},
 			body,
 		});
-		expect(result).toEqual({ ok: true, status: 200, id: 'pkg-1', message: null, retryable: false });
+		expect(result).toEqual({ ok: true, status: 200, id: 'pkg-1', message: null, retryable: false, text: '"pkg-1"' });
 	});
 
 	it("refuses a 4xx with the server's message", async () => {
