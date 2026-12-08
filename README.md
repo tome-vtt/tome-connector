@@ -314,31 +314,40 @@ not be committed.
 
 ## Release
 
-The tag sets the shipped version: no commit bumps `manifest.json` first. To
-release, cut the release branch, merge it into `main`, then tag the `main` merge
-commit with the version and push the tag:
+To release, cut a `release/vX.Y.Z` branch from `development`, merge its pull
+request into `main`, then tag the `main` merge commit with the version and push
+the tag:
 
 ```bash
 git tag 1.3.4 <main merge commit>
 git push origin 1.3.4
 ```
 
+Obsidian learns of an update from the `manifest.json` on `main`, and `main` takes
+changes only by pull request, so the version rides the release pull request. When
+a `release/vX.Y.Z` branch is pushed, the `Set the release version` workflow merges
+`main` into it, commits `X.Y.Z` into `manifest.json`, `package.json` and
+`versions.json` (`scripts/stamp-version.mjs`), and starts the build checks on that
+commit. That commit is the only one that changes the version. A branch with a
+suffix, such as `release/v1.3.4-beta.1`, is a pre-release: the workflow leaves its
+version alone, so `main` keeps its version.
+
 The tag must be `X.Y.Z`, or `X.Y.Z-suffix` (such as `1.3.4-beta.1`) for a
 pre-release; the workflow refuses any other tag. The `Release Obsidian plugin`
 workflow writes the tag's version into `manifest.json`, `package.json` and
-`versions.json` on the runner (`scripts/stamp-version.mjs`), builds the plugin,
+`versions.json` on the runner too, builds the plugin,
 attests build provenance, and opens a **draft** release tagged with the version,
 with `main.js`, `manifest.json`, and `styles.css` attached as assets. Both
 `main.js` and the attached `manifest.json` report the tag's version. If a release
-with that tag already exists, the workflow stops there. To run it by hand, pick
+with that tag already exists, the workflow stops there. A tag that is not a
+pre-release fails when the tagged commit's own `manifest.json` names another
+version, since Obsidian would never offer that release. To run it by hand, pick
 the tag, not a branch, under **Use workflow from**.
 
-Publish that draft to finish the release. Obsidian learns of an update from the
-`manifest.json` on `main`, so publishing a release that is not a pre-release
-runs the workflow again: it opens a pull request that sets `main`'s
-`manifest.json`, `package.json` and `versions.json` to the published version and
-merges it. That needs **Settings → Actions → General → Allow GitHub Actions to
-create and approve pull requests** turned on.
+Publish that draft to finish the release; `main` already carries the version, so
+nothing else is needed. Tag and publish soon after the release pull request
+merges: until the release is published, Obsidian offers an update it cannot
+download yet.
 
 Two rules matter for the Obsidian plugin review:
 

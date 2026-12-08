@@ -6,7 +6,9 @@ import process from 'node:process';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 // The release workflow runs scripts/stamp-version.mjs on the runner before the
-// build, so the tag alone sets the shipped version (TC-S52-T1).
+// build, so the tag alone sets the shipped version (TC-S52-T1); the release-version
+// workflow runs it on a release branch, whose commit carries the version to main
+// (TC-S77-T1).
 const script = resolve(import.meta.dirname, '../scripts/stamp-version.mjs');
 
 let dir: string;
