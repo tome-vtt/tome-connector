@@ -591,4 +591,14 @@ describe("A book's cover", () => {
 		expect(notices[0]).toContain('Tome connector: imported');
 		expect(notices[0]).toContain('The cover was not saved: it is not a picture.');
 	});
+
+	it('reports the import with no warning when Tome stored the cover', async () => {
+		answer = '{"id":"1","coverRefusal":null}';
+		await openImport(bookScope);
+
+		await importIt();
+
+		expect(notices).toHaveLength(1);
+		expect(notices[0]).toMatch(/^Tome connector: imported .*Switch it on for a campaign in Tome to use it\.$/);
+	});
 });
