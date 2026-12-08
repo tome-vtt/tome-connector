@@ -269,6 +269,10 @@ You gore.`,
 			['darkspear-troll', 'You throw spears.'],
 			['zandalari-troll', 'You regenerate.'],
 		]);
+		expect(troll?.lineages.map((lineage) => [lineage.speed, lineage.spellsByLevel])).toEqual([
+			[null, []],
+			[null, []],
+		]);
 		expect(troll?.traits.map((trait) => trait.name)).toEqual(['Troll Lineage', 'Tusks']);
 		expect(troll?.traits[0]?.desc).toBe('Choose one of the following.');
 	});
@@ -658,7 +662,7 @@ You rest.`,
 
 	it('takes no spell name from across two sentences', () => {
 		const tauren = parseSpecies(
-			'# Tauren\n\n- **Size**: Medium\n\n## Traits\n\n### Tauren Lineage\n\nChoose one.\n\n#### Taunka\n\nYou know the old songs. A cantrip you cast is louder. At character level 3 you learn to hunt. Later, and at level 5 you roam.',
+			'# Tauren\n\n- **Size**: Medium\n\n## Traits\n\n### Tauren Lineage\n\nChoose one.\n\n#### Taunka\n\nYou know the old songs\n\nA cantrip you cast is louder. At character level 3 you learn to hunt. Later, and at level 5 you roam.',
 			'tauren-wowaz',
 			'Tauren',
 		);

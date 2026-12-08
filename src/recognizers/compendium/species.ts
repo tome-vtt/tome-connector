@@ -207,7 +207,7 @@ function splitLineages(sections: Section[]): {
 const LINEAGE_CANTRIPS = /\bYou (?:also )?know the ([^.\n]+?) cantrips?\b/g;
 /** The corpus build's one fixed sentence (wow-rules-corpus `books/wow-azeroth/build.py`). */
 const LINEAGE_LEVELLED = /\bAt character level 3 you learn ([^.\n]+?), and at level 5 ([^.\n]+?)\./g;
-const LINEAGE_SPEED = /\bYour Speed increases to (\d+) feet\b/i;
+const LINEAGE_SPEED = /\bYour Speed increases to (\d+) feet\b/;
 
 /**
  * A lineage option as Tome stores it, its speed and spells read from the forms the Warcraft
@@ -216,7 +216,7 @@ const LINEAGE_SPEED = /\bYour Speed increases to (\d+) feet\b/i;
 function readLineage(section: Section): SpeciesLineage {
 	const desc = stripMarkdownFromString(section.body);
 	const cantrips = [...desc.matchAll(LINEAGE_CANTRIPS)].flatMap((match) =>
-		(match[1] ?? '').split(/\s*,\s*(?:and\s+)?|\s+and\s+/),
+		(match[1] ?? '').split(/\s+and\s+/),
 	);
 	const levelled = [...desc.matchAll(LINEAGE_LEVELLED)].flatMap((match) => [
 		{ level: 3, spell: match[1] ?? '' },
