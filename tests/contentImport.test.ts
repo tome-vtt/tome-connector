@@ -282,3 +282,90 @@ describe('scanCompendium on an ordinary folder', () => {
 		expect(scan.scope).toBe(scope);
 	});
 });
+
+describe("scanCompendium collects a book's pictures for its cover", () => {
+	/** The Player's Handbook folder, its notes embedding pictures as the converter writes them. */
+	function illustratedBook(): NoteSource {
+		const source = twoBookVault('ttrpg-cli/');
+		const embeds: Record<string, string> = {
+			'compendium/books/players-handbook-2024/01-introduction.md':
+				'![Adventurers at dawn](compendium/books/players-handbook-2024/img/dawn.webp)\n\n![[cover.webp#center]]',
+			'compendium/books/players-handbook-2024/02-feats.md':
+				'![A map of the realm](compendium/books/players-handbook-2024/img/realm-map.webp)\n\n' +
+				'![Adventurers at dawn](compendium/books/players-handbook-2024/img/dawn.webp)\n\n![Lost](img/missing.webp)',
+		};
+		return {
+			...source,
+			read: async (path) => {
+				const note = await source.read(path);
+				return { ...note, content: `${note.content}\n\n${embeds[path] ?? ''}` };
+			},
+		};
+	}
+	const vaultFiles = new Set([
+		'compendium/books/players-handbook-2024/img/dawn.webp',
+		'compendium/books/players-handbook-2024/img/realm-map.webp',
+		'compendium/books/players-handbook-2024/img/cover.webp',
+	]);
+	/** Obsidian's link resolution, enough of it: a full path, or a bare filename anywhere. */
+	const resolve = (link: string): string | null =>
+		vaultFiles.has(link) ? link : ([...vaultFiles].find((path) => path.endsWith(`/${link}`)) ?? null);
+
+	it('lists each picture the book folder embeds once, at its vault path', async () => {
+		const scan = await scanCompendium(illustratedBook(), bookFolder('players-handbook-2024'), undefined, resolve);
+
+		expect(scan.images.map((image) => [image.dmPath, image.label, image.suggested.to])).toEqual([
+			['compendium/books/players-handbook-2024/img/dawn.webp', 'Adventurers at dawn', 'Prop'],
+			['compendium/books/players-handbook-2024/img/cover.webp', 'cover', 'Prop'],
+			['compendium/books/players-handbook-2024/img/realm-map.webp', 'A map of the realm', 'Map'],
+		]);
+	});
+
+	it('passes each embed with the note it sits in, so a bare filename resolves as Obsidian would', async () => {
+		const asked: [string, string][] = [];
+		await scanCompendium(illustratedBook(), bookFolder('players-handbook-2024'), undefined, (link, from) => {
+			asked.push([link, from]);
+			return null;
+		});
+
+		expect(asked).toContainEqual(['cover.webp', 'compendium/books/players-handbook-2024/01-introduction.md']);
+	});
+
+	it('lists no pictures for a folder that is not a book', async () => {
+		const scope = { kind: 'folder' as const, folder: { path: 'compendium/books', name: 'books' } };
+		const scan = await scanCompendium(illustratedBook(), scope, undefined, resolve);
+
+		expect(scan.images).toEqual([]);
+	});
+});
+
+describe('uploadPackage with a cover', () => {
+	const manifest = { key: 'my-books', name: 'My books', license: 'CC-BY-4.0' };
+	const png = 'data:image/png;base64,iVBORw0KGgo=';
+	const ok = (text: string) => ({ ok: true, status: 201, id: null, message: null, retryable: false, text });
+
+	async function report() {
+		return (await scanCompendium(vault(), scope)).assemble({ includeSrdContent: true });
+	}
+
+	it('sends the cover beside the package', async () => {
+		const sent: string[] = [];
+		const http: ImportHttp = (_path, body) => {
+			sent.push(new TextDecoder().decode(body));
+			return Promise.resolve(ok('{"id":"1"}'));
+		};
+
+		expect(await uploadPackage(http, manifest, await report(), png)).toEqual({ ok: true });
+		expect(sent[0]).toContain('name="cover"; filename="cover.png"');
+	});
+
+	it('still succeeds, carrying the warning, when Tome refuses the cover', async () => {
+		const http: ImportHttp = () =>
+			Promise.resolve(ok('{"id":"1","coverWarning":"The cover was not saved: it is not a picture."}'));
+
+		expect(await uploadPackage(http, manifest, await report(), png)).toEqual({
+			ok: true,
+			coverWarning: 'The cover was not saved: it is not a picture.',
+		});
+	});
+});
