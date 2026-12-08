@@ -366,10 +366,21 @@
 	border-radius: 4px;
 	cursor: pointer;
 	text-align: center;
+	/* A button for the keyboard, drawn as a picture tile rather than Obsidian's default button. */
+	height: auto;
+	font: inherit;
+	color: inherit;
+	white-space: normal;
+	background: transparent;
+	box-shadow: none;
 }
 
 .tome-connector-adventure-cover-option:hover {
 	background: var(--background-modifier-hover);
+}
+
+.tome-connector-adventure-cover-option:focus-visible {
+	box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
 }
 
 .tome-connector-adventure-cover-option .tome-connector-adventure-thumb {

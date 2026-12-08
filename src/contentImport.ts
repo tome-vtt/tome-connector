@@ -123,18 +123,19 @@ export async function scanCompendium(
 }
 
 /**
- * The result of an upload; `thrown` is the original error, for the caller to log. `coverWarning`
+ * The result of an upload; `thrown` is the original error, for the caller to log. `coverRefusal`
  * is Tome's reason for refusing the cover of a package it imported all the same.
  */
 export type UploadOutcome =
-	| { ok: true; coverWarning?: string }
+	| { ok: true; coverRefusal?: string }
 	| { ok: false; message: string; thrown?: unknown };
 
-/** The `coverWarning` in Tome's answer to an import, when it gave one. */
-function coverWarningIn(text: string | undefined): string | undefined {
+/** The message of the `coverRefusal` in Tome's answer to an import; null there means the cover was stored. */
+function coverRefusalIn(text: string | undefined): string | undefined {
 	try {
-		const warning: unknown = (JSON.parse(text ?? '') as { coverWarning?: unknown } | null)?.coverWarning;
-		return typeof warning === 'string' ? warning : undefined;
+		const answer = JSON.parse(text ?? '') as { coverRefusal?: { message?: unknown } | null } | null;
+		const message = answer?.coverRefusal?.message;
+		return typeof message === 'string' ? message : undefined;
 	} catch {
 		return undefined;
 	}
@@ -154,7 +155,7 @@ export async function uploadPackage(
 		// describe it under another.
 		const body = await buildImportRequest(manifest, { ...report.package, documentKey: manifest.key }, cover);
 		const result = await http(TOME_ROUTES.importContentSource, body.body, body.contentType);
-		if (result.ok) return { ok: true, coverWarning: coverWarningIn(result.text) };
+		if (result.ok) return { ok: true, coverRefusal: coverRefusalIn(result.text) };
 
 		// The server explains itself - a plan ceiling, third-party content switched
 		// off, a licence it would not take - and those are things the person can act on.

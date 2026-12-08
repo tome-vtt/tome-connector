@@ -28,20 +28,25 @@ let opened: () => void = () => undefined;
 
 vi.mock('obsidian', () => {
 	const element = (): Record<string, unknown> => {
-		/** The text of the last span inside, which names a clickable div such as a cover option. */
+		/** The text of the last span inside, which names a picture button such as a cover option. */
 		let label: string | undefined;
 		const el: Record<string, unknown> = {
+			label: () => label,
 			empty: () => undefined,
-			addEventListener: (_type: string, listener: () => void) => {
-				if (label !== undefined) shown.options.set(label, listener);
-			},
+			// Only a button is clickable here: a clickable div could not be reached by keyboard.
+			addEventListener: () => undefined,
 			createDiv: () => element(),
 			createEl: (tag: string, info?: { text?: string }) => {
 				if (info?.text !== undefined) shown.texts.push(info.text);
 				if (tag === 'span') label = info?.text;
 				const child = element();
 				child.addEventListener = (_type: string, listener: () => void) => {
-					if (info?.text !== undefined && tag === 'button') shown.buttons.set(info.text, listener);
+					if (tag !== 'button') return;
+					if (info?.text !== undefined) shown.buttons.set(info.text, listener);
+					else {
+						const name = (child.label as () => string | undefined)();
+						if (name !== undefined) shown.options.set(name, listener);
+					}
 				};
 				return child;
 			},
@@ -133,10 +138,10 @@ vi.mock('obsidian', () => {
 
 /** The vault's pictures, and the cover read for each upload as `readImageAsDataUri` would read it. */
 const pictures = new Set<string>();
-const coversRead: { path: string; kind: string }[] = [];
+const coversRead: { path: string; kind: string; downscale: boolean }[] = [];
 vi.mock('../src/tomeImageEmbedding', () => ({
-	readImageAsDataUri: (_app: unknown, path: string, kind: string) => {
-		coversRead.push({ path, kind });
+	readImageAsDataUri: (_app: unknown, path: string, kind: string, downscale: boolean) => {
+		coversRead.push({ path, kind, downscale });
 		return Promise.resolve('data:image/webp;base64,UklGRg==');
 	},
 }));
@@ -500,8 +505,21 @@ describe("A book's cover", () => {
 
 		await importIt();
 
-		expect(coversRead).toEqual([{ path: `${book}/img/cover.webp`, kind: 'cover' }]);
+		expect(coversRead).toEqual([{ path: `${book}/img/cover.webp`, kind: 'cover', downscale: true }]);
 		expect(posted[0]).toContain('name="cover"; filename="cover.webp"');
+	});
+
+	it('sends the cover at full size when downscaling is switched off', async () => {
+		const settings = plugin.settings as { downscaleImages: boolean };
+		settings.downscaleImages = false;
+		try {
+			await openImport(bookScope);
+			await importIt();
+		} finally {
+			settings.downscaleImages = true;
+		}
+
+		expect(coversRead).toEqual([{ path: `${book}/img/cover.webp`, kind: 'cover', downscale: false }]);
 	});
 
 	it('sends no cover once "No cover" is chosen', async () => {
@@ -532,7 +550,7 @@ describe("A book's cover", () => {
 
 		await importIt();
 
-		expect(coversRead).toEqual([{ path: `${book}/img/dawn.webp`, kind: 'cover' }]);
+		expect(coversRead).toEqual([{ path: `${book}/img/dawn.webp`, kind: 'cover', downscale: true }]);
 	});
 
 	it('keeps the chosen cover when a toggle reopens the dialog', async () => {
@@ -564,7 +582,7 @@ describe("A book's cover", () => {
 	});
 
 	it('still reports the import, with the warning, when Tome refuses the cover', async () => {
-		answer = '{"id":"1","coverWarning":"The cover was not saved: it is not a picture."}';
+		answer = '{"id":"1","coverRefusal":{"message":"The cover was not saved: it is not a picture."}}';
 		await openImport(bookScope);
 
 		await importIt();

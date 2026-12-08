@@ -88,7 +88,8 @@ function renderCoverOptions(
 ): void {
 	body.empty();
 	for (const image of choice.images.slice(0, shown)) {
-		const option = body.createDiv({ cls: 'tome-connector-adventure-cover-option' });
+		// A button, not a div, so the keyboard reaches it and Enter or Space picks it.
+		const option = body.createEl('button', { cls: 'tome-connector-adventure-cover-option' });
 		renderThumbnail(app, option, image.dmPath);
 		option.createSpan({ text: image.label });
 		option.addEventListener('click', () => {

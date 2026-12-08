@@ -453,7 +453,7 @@ async function upload(
 				`Tome connector: imported ${describeCounts(report.counts)}.`,
 				describeUnavailableFeats(report),
 				'Switch it on for a campaign in Tome to use it.',
-				outcome.coverWarning,
+				outcome.coverRefusal,
 			].filter(Boolean).join(' '),
 		);
 		return;

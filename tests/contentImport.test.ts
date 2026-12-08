@@ -359,13 +359,25 @@ describe('uploadPackage with a cover', () => {
 		expect(sent[0]).toContain('name="cover"; filename="cover.png"');
 	});
 
-	it('still succeeds, carrying the warning, when Tome refuses the cover', async () => {
+	it('still succeeds, carrying the refusal, when Tome refuses the cover', async () => {
 		const http: ImportHttp = () =>
-			Promise.resolve(ok('{"id":"1","coverWarning":"The cover was not saved: it is not a picture."}'));
+			Promise.resolve(
+				ok('{"id":"1","coverRefusal":{"message":"The cover was not saved: it is not a picture.","code":"cover"}}'),
+			);
 
 		expect(await uploadPackage(http, manifest, await report(), png)).toEqual({
 			ok: true,
-			coverWarning: 'The cover was not saved: it is not a picture.',
+			coverRefusal: 'The cover was not saved: it is not a picture.',
 		});
+	});
+
+	it.each([
+		['a stored cover', '{"id":"1","coverRefusal":null}'],
+		['a refusal with no message', '{"id":"1","coverRefusal":{"code":"cover"}}'],
+		['a refusal whose message is not text', '{"id":"1","coverRefusal":{"message":7}}'],
+	])('carries no refusal for %s', async (_name, answer) => {
+		const http: ImportHttp = () => Promise.resolve(ok(answer));
+
+		expect(await uploadPackage(http, manifest, await report(), png)).toEqual({ ok: true });
 	});
 });
