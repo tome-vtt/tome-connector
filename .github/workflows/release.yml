@@ -1,13 +1,12 @@
 name: Release Obsidian plugin
 
 # A X.Y.Z tag on the main merge commit sets the shipped version (TC-S52-T1): the build stamps
-# it into manifest.json on the runner, so no version-bump commit comes before the tag. A tag
-# with a suffix, such as 1.2.3-beta.1, drafts a pre-release.
+# it into manifest.json on the runner, so the shipped files always match the tag. main already
+# carries X.Y.Z from its release branch (release-version.yml). A tag with a suffix, such as
+# 1.2.3-beta.1, drafts a pre-release.
 on:
     push:
         tags: ['[0-9]+.[0-9]+.[0-9]+', '[0-9]+.[0-9]+.[0-9]+-*']
-    release:
-        types: [published]
     workflow_dispatch:
 
 permissions:
@@ -19,7 +18,6 @@ concurrency:
 
 jobs:
     release:
-        if: github.event_name != 'release'
         runs-on: ubuntu-latest
         permissions:
             contents: write
@@ -48,6 +46,19 @@ jobs:
                       echo "::notice::Release $TAG already exists - nothing to do."
                   else
                       echo "exists=false" >> "$GITHUB_OUTPUT"
+                  fi
+
+            # Obsidian offers a release only once main's manifest.json names it, so a release
+            # tag on a commit that lacks its version would never reach users.
+            - name: Check the tagged commit carries the version
+              if: steps.check.outputs.exists == 'false' && steps.stamp.outputs.prerelease == 'false'
+              env:
+                  TAG: ${{ steps.stamp.outputs.version }}
+              run: |
+                  committed=$(git show HEAD:manifest.json | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).version')
+                  if [ "$committed" != "$TAG" ]; then
+                      echo "::error::The tagged commit's manifest.json says $committed, not $TAG. Tag the main merge of release/v$TAG once it carries its version commit."
+                      exit 1
                   fi
 
             - name: Use Node.js
@@ -90,44 +101,3 @@ jobs:
                     ${{ steps.stamp.outputs.prerelease == 'true' && '--prerelease' || '' }} \
                     --generate-notes \
                     main.js manifest.json ${{ steps.styles.outputs.exists == 'true' && 'styles.css' || '' }}
-
-    # Obsidian learns of an update from manifest.json on the default branch, then downloads the
-    # release whose tag matches it, so main must carry the version once the draft is published.
-    # main takes changes only by pull request, so this opens one and merges it.
-    # ponytail: publishing an older release later moves main's version back; guard it if hotfixes ship.
-    update-main:
-        if: github.event_name == 'release' && !github.event.release.prerelease
-        runs-on: ubuntu-latest
-        permissions:
-            contents: write
-            pull-requests: write
-        steps:
-            - uses: actions/checkout@v6
-              with:
-                  ref: main
-
-            - name: Stamp the published version
-              id: stamp
-              env:
-                  RELEASE_TAG: ${{ github.event.release.tag_name }}
-              run: node scripts/stamp-version.mjs
-
-            - name: Merge the version into main
-              env:
-                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-                  VERSION: ${{ steps.stamp.outputs.version }}
-              run: |
-                  if git diff --quiet; then
-                      echo "::notice::main already carries $VERSION - nothing to do."
-                      exit 0
-                  fi
-                  head="release-version/$VERSION"
-                  git config user.name 'github-actions[bot]'
-                  git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-                  git checkout -b "$head"
-                  git commit -am "Set the published version $VERSION on main"
-                  git push --force origin "$head"
-                  gh pr create --base main --head "$head" \
-                    --title "Set the published version $VERSION on main" \
-                    --body "Obsidian reads manifest.json on main to offer the $VERSION update."
-                  gh pr merge "$head" --merge --delete-branch

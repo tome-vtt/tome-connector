@@ -1,0 +1,59 @@
+name: Set the release version
+
+# Obsidian learns of an update from manifest.json on main, then downloads the release whose tag
+# matches it. main takes changes only by pull request and the workflow token may not open one,
+# so the version rides the release pull request (TC-S77-T1): when a release/vX.Y.Z branch is
+# cut, this commits X.Y.Z into manifest.json, package.json and versions.json on it. A suffixed
+# branch, such as release/v1.2.3-beta.1, is a pre-release and leaves the version alone.
+on:
+    push:
+        branches: ['release/v*']
+
+permissions:
+    contents: read
+
+concurrency:
+    group: release-version-${{ github.ref }}
+    cancel-in-progress: false
+
+jobs:
+    stamp:
+        runs-on: ubuntu-latest
+        permissions:
+            contents: write
+            actions: write
+        steps:
+            - uses: actions/checkout@v6
+              with:
+                  fetch-depth: 0
+
+            # Through env:, never interpolated into the script: a branch name can hold $(...).
+            - name: Commit the version to the release branch
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  BRANCH: ${{ github.ref_name }}
+              run: |
+                  version="${BRANCH#release/v}"
+                  case "$version" in
+                      *-*)
+                          echo "::notice::$version is a pre-release: main keeps its version."
+                          exit 0
+                          ;;
+                  esac
+                  git config user.name 'github-actions[bot]'
+                  git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+                  # main's version lines never return to development, so take them first: the
+                  # release pull request then merges into main without a conflict on them.
+                  git merge --no-edit origin/main
+                  RELEASE_TAG="$version" node scripts/stamp-version.mjs
+                  if ! git diff --quiet; then
+                      git commit -am "Set the release version $version"
+                  fi
+                  if [ "$(git rev-parse HEAD)" = "$GITHUB_SHA" ]; then
+                      echo "::notice::$BRANCH already carries $version - nothing to do."
+                      exit 0
+                  fi
+                  git push origin "HEAD:refs/heads/$BRANCH"
+                  # A push by the workflow token starts no workflow, so start the build checks
+                  # on the new head ourselves: the release pull request then shows them.
+                  gh workflow run lint.yml --ref "$BRANCH"

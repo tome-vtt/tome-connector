@@ -7,6 +7,8 @@ on:
     pull_request:
         branches: ['**']
         paths-ignore: ['docs/**']
+    # release-version.yml starts it on the version commit it adds to a release branch.
+    workflow_dispatch:
 
 permissions:
     contents: read
