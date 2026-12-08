@@ -3,7 +3,7 @@ import type { PlannedImage } from './adventurePlan';
 
 /**
  * Picks a default cover for a freshly parsed adventure, so the review dialog
- * never opens to an empty "Cover Image" section for a folder that has art.
+ * never opens to an empty "Cover image" section for a folder that has art.
  *
  * <para>
  * `ttrpg-convert-cli` output does not have a fixed cover convention - most

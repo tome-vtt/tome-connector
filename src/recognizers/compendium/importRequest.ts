@@ -9,6 +9,7 @@
  * Pure and `obsidian`-free: it builds bytes, and the caller sends them.
  */
 
+import { parseDataUri } from '../../tomeImageEncoding';
 import { encodeForm } from '../../tomeMultipartBody';
 import type { ContentPackage } from './package';
 
@@ -83,8 +84,15 @@ function filenameFor(key: string): string {
  *
  * The package is serialised without indentation: it is a wire format, and a
  * 391-spell document gains about a third in size for whitespace nobody reads.
+ *
+ * `cover` is the chosen picture as a `data:` URI, already downscaled as cover art;
+ * null sends no `cover` part at all.
  */
-export function buildImportRequest(manifest: ImportManifest, contentPackage: ContentPackage) {
+export function buildImportRequest(
+	manifest: ImportManifest,
+	contentPackage: ContentPackage,
+	cover: string | null = null,
+) {
 	const form = new FormData();
 	form.append('key', manifest.key.trim());
 	form.append('name', manifest.name.trim());
@@ -106,5 +114,12 @@ export function buildImportRequest(manifest: ImportManifest, contentPackage: Con
 		new Blob([JSON.stringify(contentPackage)], { type: 'application/json' }),
 		filenameFor(manifest.key),
 	);
+
+	const picture = cover === null ? null : parseDataUri(cover);
+	if (picture !== null) {
+		// Named from the type, not the vault file: downscaling may have re-encoded it as WebP.
+		const extension = picture.mimeType.split('/')[1] ?? 'img';
+		form.append('cover', new Blob([picture.bytes], { type: picture.mimeType }), `cover.${extension}`);
+	}
 	return encodeForm(form);
 }

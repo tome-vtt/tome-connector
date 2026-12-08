@@ -2,7 +2,9 @@ import { Modal, Notice, Setting } from 'obsidian';
 import type { App, TextComponent } from 'obsidian';
 
 import type TomeConnectorPlugin from './main';
+import { pickDefaultCover } from './adventure/adventureCover';
 import { scanCompendium, suggestedKey, suggestedName, uploadPackage, type CompendiumScan } from './contentImport';
+import { renderCover, type CoverChoice } from './coverPicker';
 import { oneAtATime } from './oneAtATime';
 import { describeError } from './shared';
 import { validateManifest, type ImportManifest } from './recognizers/compendium/importRequest';
@@ -18,6 +20,7 @@ import { suggestedAttribution } from './recognizers/compendium/sourceLine';
 import { describeScope, type SyncScope } from './scopeReader';
 import { tomeHttp } from './tomeApiClient';
 import { getApiKey } from './tomeConnectorSettings';
+import { readImageAsDataUri } from './tomeImageEmbedding';
 import { TomeProgressNotice } from './tomeProgressNotice';
 import { vaultNotes } from './vaultNotes';
 
@@ -67,6 +70,8 @@ class ConfirmImportModal extends Modal {
 		private readonly options: AssembleOptions,
 		/** Wins over the defaults; a field left alone still follows the new report. */
 		private readonly typed: TypedFields,
+		/** Shared by every reopen, like `typed`: the cover row changes it in place. */
+		private readonly cover: CoverChoice,
 		private readonly onDone: (answer: ImportAnswer) => void,
 	) {
 		super(app);
@@ -103,6 +108,7 @@ class ConfirmImportModal extends Modal {
 		this.renderLicenceNotice(contentEl);
 		this.renderToggles(contentEl);
 		this.renderLegacyFeats(contentEl);
+		renderCover(this.app, contentEl.createDiv({ cls: 'tome-connector-adventure-cover' }), this.cover);
 		this.renderFields(contentEl);
 		this.addButtons(contentEl, true);
 	}
@@ -384,12 +390,16 @@ async function importContent(plugin: TomeConnectorPlugin, scope: SyncScope): Pro
 	const notice = new TomeProgressNotice('Tome connector: reading the compendium…');
 	let scan: CompendiumScan;
 	try {
-		scan = await scanCompendium(vaultNotes(plugin.app), scope, (done, total) =>
-			notice.setProgress(done, total),
+		scan = await scanCompendium(
+			vaultNotes(plugin.app),
+			scope,
+			(done, total) => notice.setProgress(done, total),
+			(link, from) => plugin.app.metadataCache.getFirstLinkpathDest(link, from)?.path ?? null,
 		);
 	} finally {
 		notice.hide();
 	}
+	const cover: CoverChoice = { images: scan.images, coverKey: pickDefaultCover(scan.images) };
 
 	// Awaited, not fired from a callback: the guard has to hold through the upload.
 	let options: AssembleOptions = {};
@@ -398,14 +408,15 @@ async function importContent(plugin: TomeConnectorPlugin, scope: SyncScope): Pro
 	for (;;) {
 		const report = scan.assemble(options);
 		const answer = await new Promise<ImportAnswer>((resolve) => {
-			new ConfirmImportModal(plugin.app, report, scan.scope, options, typed, resolve).open();
+			new ConfirmImportModal(plugin.app, report, scan.scope, options, typed, cover, resolve).open();
 		});
 		if (answer === null) return;
 		if ('options' in answer) {
 			options = answer.options;
 			continue;
 		}
-		await upload(plugin, report, answer.manifest);
+		const chosen = cover.images.find((image) => image.key === cover.coverKey);
+		await upload(plugin, report, answer.manifest, chosen?.dmPath ?? null);
 		return;
 	}
 }
@@ -414,7 +425,14 @@ async function upload(
 	plugin: TomeConnectorPlugin,
 	report: PackageReport,
 	manifest: ImportManifest,
+	/** The chosen cover's vault path, or null for none. */
+	coverPath: string | null,
 ): Promise<void> {
+	// Read before the notice opens: a file that fails to read throws to `runContentImport`'s report.
+	const cover =
+		coverPath === null
+			? null
+			: await readImageAsDataUri(plugin.app, coverPath, 'cover', plugin.settings.downscaleImages);
 	const notice = new TomeProgressNotice('Tome connector: importing…');
 	const outcome = await uploadPackage(
 		(path, body, contentType) =>
@@ -425,6 +443,7 @@ async function upload(
 			),
 		manifest,
 		report,
+		cover,
 	);
 	notice.hide();
 
@@ -434,6 +453,7 @@ async function upload(
 				`Tome connector: imported ${describeCounts(report.counts)}.`,
 				describeUnavailableFeats(report),
 				'Switch it on for a campaign in Tome to use it.',
+				outcome.coverRefusal,
 			].filter(Boolean).join(' '),
 		);
 		return;

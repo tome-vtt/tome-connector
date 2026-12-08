@@ -1,6 +1,7 @@
-import { App, Modal, normalizePath } from 'obsidian';
+import { App, Modal } from 'obsidian';
 
 import { basename } from './adventurePaths';
+import { PAGE_SIZE, renderCover, renderShowMore, renderThumbnail } from '../coverPicker';
 import { ENTITY_LABELS, groupBy, IMAGE_LABELS, setAll, summariseImport } from './adventureReviewRows';
 import type {
 	AdventurePlan,
@@ -50,8 +51,6 @@ const IMAGE_OPTIONS: SelectOption<ImageDestination['to']>[] = [
 	{ value: 'Prop', label: 'Prop' },
 	{ value: 'skip', label: 'Skip' },
 ];
-
-const PAGE_SIZE = 50;
 
 /** Unique per call, so two rows' (or a group header's) radio inputs never group with each other. */
 let choiceGroupCounter = 0;
@@ -127,29 +126,8 @@ function renderGroup<TTo extends string>(
 	renderRows(body);
 }
 
-/**
- * A thumbnail served straight from the vault, never read into JavaScript.
- *
- * `getResourcePath` returns the `app://` URL Obsidian already serves vault
- * files to its own renderer on, so the browser does the fetching and
- * decoding and this costs no `readBinary` at all - which is what makes a
- * couple of hundred of them affordable. `loading="lazy"` then means the rows
- * below the fold are never fetched in the first place, so opening a group of
- * 240 illustrations pays for the handful actually in view.
- *
- * The alt text is empty on purpose: the label beside it already names the
- * image, and a screen reader should not read the same thing twice.
- */
-function renderThumbnail(app: App, row: HTMLElement, path: string): void {
-	const img = row.createEl('img', { cls: 'tome-connector-adventure-thumb' });
-	img.src = app.vault.adapter.getResourcePath(normalizePath(path));
-	img.loading = 'lazy';
-	img.alt = '';
-}
-
 export class AdventureReviewModal extends Modal {
 	private confirmed = false;
-	private coverSection!: HTMLElement;
 	private campaignId: string;
 
 	constructor(
@@ -178,8 +156,7 @@ export class AdventureReviewModal extends Modal {
 		// before the modal ever opens - a cover-named file if the folder has one,
 		// otherwise a random non-map picture - so this always starts on a real
 		// answer for the GM to verify or override, never on an empty prompt.
-		this.coverSection = contentEl.createDiv({ cls: 'tome-connector-adventure-cover' });
-		this.renderCover();
+		renderCover(this.app, contentEl.createDiv({ cls: 'tome-connector-adventure-cover' }), this.plan);
 
 		for (const group of groupBy(this.plan.entities, (entity) => entity.suggested.to, ENTITY_LABELS)) {
 			renderGroup(
@@ -216,7 +193,7 @@ export class AdventureReviewModal extends Modal {
 				item.chosen = { to };
 			});
 		}
-		this.renderShowMore(body, items.length, shown, () => this.renderEntityRows(body, items, shown + PAGE_SIZE));
+		renderShowMore(body, items.length, shown, () => this.renderEntityRows(body, items, shown + PAGE_SIZE));
 	}
 
 	private renderImageRows(body: HTMLElement, items: PlannedImage[], shown = PAGE_SIZE): void {
@@ -238,64 +215,7 @@ export class AdventureReviewModal extends Modal {
 				item.chosen = { to };
 			});
 		}
-		this.renderShowMore(body, items.length, shown, () => this.renderImageRows(body, items, shown + PAGE_SIZE));
-	}
-
-	private renderShowMore(body: HTMLElement, total: number, shown: number, onClick: () => void): void {
-		if (total <= shown) return;
-		body
-			.createEl('button', { text: `Show ${Math.min(PAGE_SIZE, total - shown)} more` })
-			.addEventListener('click', onClick);
-	}
-
-	/** The cover row: a thumbnail and label, or "No cover" - plus a "Change..." button when the book has any images to choose among. */
-	private renderCover(): void {
-		const section = this.coverSection;
-		section.empty();
-		section.createEl('h4', { text: 'Cover Image' });
-
-		const row = section.createDiv({ cls: 'tome-connector-adventure-cover-row' });
-		const cover = this.plan.images.find((image) => image.key === this.plan.coverKey);
-		if (cover) {
-			renderThumbnail(this.app, row, cover.dmPath);
-			row.createSpan({ cls: 'tome-connector-adventure-label', text: cover.label });
-		} else {
-			row.createSpan({ cls: 'tome-connector-adventure-sub', text: 'No cover' });
-		}
-
-		// Nothing to change to - a folder with no pictures at all stays uncovered,
-		// and the client shows its own book-icon placeholder for that.
-		if (this.plan.images.length === 0) return;
-
-		const change = section.createEl('button', { text: 'Change...' });
-		change.addEventListener('click', () => this.renderCoverPicker());
-	}
-
-	/** Replaces the "Change..." button with every image in the book, one click each - same idiom as an entity/image group, minus the destination pills. */
-	private renderCoverPicker(): void {
-		const picker = this.coverSection.createDiv({ cls: 'tome-connector-adventure-cover-picker' });
-
-		const none = picker.createEl('button', { text: 'No cover' });
-		none.addEventListener('click', () => {
-			this.plan.coverKey = null;
-			this.renderCover();
-		});
-
-		this.renderCoverOptions(picker.createDiv(), this.plan.images);
-	}
-
-	private renderCoverOptions(body: HTMLElement, items: PlannedImage[], shown = PAGE_SIZE): void {
-		body.empty();
-		for (const image of items.slice(0, shown)) {
-			const option = body.createDiv({ cls: 'tome-connector-adventure-cover-option' });
-			renderThumbnail(this.app, option, image.dmPath);
-			option.createSpan({ text: image.label });
-			option.addEventListener('click', () => {
-				this.plan.coverKey = image.key;
-				this.renderCover();
-			});
-		}
-		this.renderShowMore(body, items.length, shown, () => this.renderCoverOptions(body, items, shown + PAGE_SIZE));
+		renderShowMore(body, items.length, shown, () => this.renderImageRows(body, items, shown + PAGE_SIZE));
 	}
 
 	private renderButtons(parent: HTMLElement): void {

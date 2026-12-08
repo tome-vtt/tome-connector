@@ -393,8 +393,8 @@ describe('assemblePackage', () => {
 
 		expect(sent?.grants).toEqual({ lineageTrait: 'Tauren Lineage' });
 		expect(sent?.lineages).toEqual([
-			{ key: 'mulgore-tauren', name: 'Mulgore Tauren', desc: 'You heal.' },
-			{ key: 'taunka', name: 'Taunka', desc: 'You resist cold.' },
+			{ key: 'mulgore-tauren', name: 'Mulgore Tauren', desc: 'You heal.', speed: null, spellsByLevel: [] },
+			{ key: 'taunka', name: 'Taunka', desc: 'You resist cold.', speed: null, spellsByLevel: [] },
 		]);
 		expect(sent?.traits.map((trait) => trait.name)).toEqual(['Tauren Lineage']);
 	});
