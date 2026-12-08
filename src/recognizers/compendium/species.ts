@@ -30,11 +30,22 @@ export interface SpeciesTrait {
 	order: number;
 }
 
-/** Mirrors the server's `Srd2024Lineage`, less the speed and spells a note never states. */
+/** Mirrors the server's `Srd2024LineageSpell`: a spell a lineage grants at a character level. */
+export interface SpeciesLineageSpell {
+	level: number;
+	spell: string;
+}
+
+/**
+ * Mirrors the server's `Srd2024Lineage`. The speed and spells are read from the lineage's text
+ * (`readLineage`): null and empty where it states neither.
+ */
 export interface SpeciesLineage {
 	key: string;
 	name: string;
 	desc: string;
+	speed: number | null;
+	spellsByLevel: SpeciesLineageSpell[];
 }
 
 /** Mirrors the server's `Srd2024SpeciesGrants`, of which a note states only the lineage trait. */
@@ -192,6 +203,34 @@ function splitLineages(sections: Section[]): {
 	return { traits, lineages, lineageTrait: named.title };
 }
 
+/** "You know the X cantrip." / "You also know the X and Y cantrips." */
+const LINEAGE_CANTRIPS = /\bYou (?:also )?know the ([^.\n]+?) cantrips?\b/g;
+/** The corpus build's one fixed sentence (wow-rules-corpus `books/wow-azeroth/build.py`). */
+const LINEAGE_LEVELLED = /\bAt character level 3 you learn ([^.\n]+?), and at level 5 ([^.\n]+?)\./g;
+const LINEAGE_SPEED = /\bYour Speed increases to (\d+) feet\b/i;
+
+/**
+ * A lineage option as Tome stores it, its speed and spells read from the forms the Warcraft
+ * corpus and the SRD write; a form the text lacks gives null or nothing, never a guess.
+ */
+function readLineage(section: Section): SpeciesLineage {
+	const desc = stripMarkdownFromString(section.body);
+	const cantrips = [...desc.matchAll(LINEAGE_CANTRIPS)].flatMap((match) =>
+		(match[1] ?? '').split(/\s*,\s*(?:and\s+)?|\s+and\s+/),
+	);
+	const levelled = [...desc.matchAll(LINEAGE_LEVELLED)].flatMap((match) => [
+		{ level: 3, spell: match[1] ?? '' },
+		{ level: 5, spell: match[2] ?? '' },
+	]);
+	return {
+		key: slug(section.title),
+		name: section.title,
+		desc,
+		speed: readSpeed(LINEAGE_SPEED.exec(desc)?.[1]),
+		spellsByLevel: [...cantrips.map((spell) => ({ level: 1, spell })), ...levelled],
+	};
+}
+
 /**
  * Reads a species, or null when the note is not one.
  *
@@ -240,11 +279,7 @@ export function parseSpecies(
 		speedDetail,
 		subspeciesOf: null,
 		grants: split.lineageTrait === null ? {} : { lineageTrait: split.lineageTrait },
-		lineages: split.lineages.map((section) => ({
-			key: slug(section.title),
-			name: section.title,
-			desc: stripMarkdownFromString(section.body),
-		})),
+		lineages: split.lineages.map(readLineage),
 		traits,
 	};
 }

@@ -212,9 +212,15 @@ Gentle giants of the plains.`;
 
 	it('sends each named option as a lineage, with its text flattened', () => {
 		expect(parsed?.lineages).toEqual([
-			{ key: 'mulgore-tauren', name: 'Mulgore Tauren', desc: 'You know the Druidcraft cantrip.' },
-			{ key: 'highmountain-tauren', name: 'Highmountain Tauren', desc: 'You can climb.' },
-			{ key: 'taunka', name: 'Taunka', desc: 'You resist cold.' },
+			{
+				key: 'mulgore-tauren',
+				name: 'Mulgore Tauren',
+				desc: 'You know the Druidcraft cantrip.',
+				speed: null,
+				spellsByLevel: [{ level: 1, spell: 'Druidcraft' }],
+			},
+			{ key: 'highmountain-tauren', name: 'Highmountain Tauren', desc: 'You can climb.', speed: null, spellsByLevel: [] },
+			{ key: 'taunka', name: 'Taunka', desc: 'You resist cold.', speed: null, spellsByLevel: [] },
 		]);
 	});
 
@@ -536,5 +542,143 @@ You gore.`,
 			'Taunka',
 		]);
 		expect(tauren?.traits.map((trait) => trait.name)).toEqual(['Tauren Lineage']);
+	});
+});
+
+/**
+ * A lineage's speed and its spells by level, read from the forms the Warcraft corpus build and the
+ * SRD write into each lineage's text. The notes below follow those forms; they are not the corpus
+ * notes verbatim.
+ */
+describe('parseSpecies lineage spells and speed', () => {
+	const elf = parseSpecies(
+		`# Elf
+
+- **Size**: Medium
+- **Speed**: 30 ft.
+
+## Traits
+
+### Elven Lineage
+
+Choose one of the following lineages.
+
+#### Night Elf
+
+You are at home in moonlit forests. At character level 3 you learn [Faerie Fire](spells/faerie-fire.md), and at level 5 Pass without Trace.
+
+#### Void Elf
+
+You also know the [Mind Sliver](spells/mind-sliver.md) cantrip. At character level 3 you learn Entropic Embrace, and at level 5 Misty Step.
+
+#### Nightborne
+
+You know the *Arcane Pulse* cantrip (see below). At character level 3 you learn Detect Magic, and at level 5 Invisibility.
+
+**Arcane Pulse.** A burst of arcane force.
+
+#### Wood Elf
+
+Your Speed increases to 35 feet. You know the Druidcraft cantrip. At character level 3 you learn Longstrider, and at level 5 Pass without Trace.
+
+### Trance
+
+You rest.`,
+		'elf-wowaz',
+		'Elf',
+	);
+	const lineage = (name: string) => elf?.lineages.find((entry) => entry.name === name);
+
+	it('reads a cantrip and the level 3 and level 5 spells, by their names alone', () => {
+		expect(lineage('Void Elf')).toMatchObject({
+			key: 'void-elf',
+			speed: null,
+			spellsByLevel: [
+				{ level: 1, spell: 'Mind Sliver' },
+				{ level: 3, spell: 'Entropic Embrace' },
+				{ level: 5, spell: 'Misty Step' },
+			],
+		});
+	});
+
+	it('gives only levels 3 and 5 to a lineage that knows no cantrip', () => {
+		expect(lineage('Night Elf')?.spellsByLevel).toEqual([
+			{ level: 3, spell: 'Faerie Fire' },
+			{ level: 5, spell: 'Pass without Trace' },
+		]);
+	});
+
+	it('names a cantrip without its italics or "(see below)"', () => {
+		expect(lineage('Nightborne')?.spellsByLevel[0]).toEqual({ level: 1, spell: 'Arcane Pulse' });
+	});
+
+	it('reads the speed a lineage raises', () => {
+		expect(lineage('Wood Elf')?.speed).toBe(35);
+		expect(lineage('Wood Elf')?.spellsByLevel.map((entry) => entry.spell)).toEqual([
+			'Druidcraft',
+			'Longstrider',
+			'Pass without Trace',
+		]);
+	});
+
+	it('reads both cantrips a lineage names together', () => {
+		const gnome = parseSpecies(
+			'# Gnome\n\n- **Size**: Small\n\n## Traits\n\n### Gnomish Lineage\n\nChoose one.\n\n#### Forest Gnome\n\nYou know the *Minor Illusion* cantrip. You also always have the *Speak with Animals* spell prepared.\n\n#### Rock Gnome\n\nYou know the *Mending* and *Prestidigitation* cantrips. You can spend 10 minutes casting *Prestidigitation* to create a Tiny clockwork device.',
+			'gnome-xphb',
+			'Gnome',
+		);
+
+		expect(gnome?.lineages.find((entry) => entry.name === 'Rock Gnome')?.spellsByLevel).toEqual([
+			{ level: 1, spell: 'Mending' },
+			{ level: 1, spell: 'Prestidigitation' },
+		]);
+		// "always have ... prepared" is no form the parser reads, so it is left out rather than guessed.
+		expect(gnome?.lineages.find((entry) => entry.name === 'Forest Gnome')?.spellsByLevel).toEqual([
+			{ level: 1, spell: 'Minor Illusion' },
+		]);
+	});
+
+	it('reads a Draenei lineage', () => {
+		const draenei = parseSpecies(
+			'# Draenei\n\n- **Size**: Medium\n\n## Traits\n\n### Draenei Lineage\n\nChoose one.\n\n#### Krokul\n\nBroken by the fel, you endure. You know the Thaumaturgy cantrip. At character level 3 you learn Hellish Rebuke, and at level 5 Darkness.\n\n#### Lightforged Draenei\n\nAt character level 3 you learn Cure Wounds, and at level 5 Lesser Restoration.',
+			'draenei-wowaz',
+			'Draenei',
+		);
+
+		expect(draenei?.lineages[0]).toMatchObject({
+			key: 'krokul',
+			speed: null,
+			spellsByLevel: [
+				{ level: 1, spell: 'Thaumaturgy' },
+				{ level: 3, spell: 'Hellish Rebuke' },
+				{ level: 5, spell: 'Darkness' },
+			],
+		});
+	});
+
+	it('takes no spell name from across two sentences', () => {
+		const tauren = parseSpecies(
+			'# Tauren\n\n- **Size**: Medium\n\n## Traits\n\n### Tauren Lineage\n\nChoose one.\n\n#### Taunka\n\nYou know the old songs. A cantrip you cast is louder. At character level 3 you learn to hunt. Later, and at level 5 you roam.',
+			'tauren-wowaz',
+			'Tauren',
+		);
+
+		expect(tauren?.lineages[0]?.spellsByLevel).toEqual([]);
+	});
+
+	it('sends no spells and no speed for a lineage whose text states neither', () => {
+		const tauren = parseSpecies(
+			'# Tauren\n\n- **Size**: Medium\n\n## Traits\n\n### Tauren Lineage\n\nYou are a Mulgore Tauren or a Taunka.\n\n### Mulgore Tauren\n\nYou are swift across the plains and resist poison.\n\n### Taunka\n\nYou resist cold.',
+			'tauren-wowaz',
+			'Tauren',
+		);
+
+		expect(tauren?.lineages[0]).toEqual({
+			key: 'mulgore-tauren',
+			name: 'Mulgore Tauren',
+			desc: 'You are swift across the plains and resist poison.',
+			speed: null,
+			spellsByLevel: [],
+		});
 	});
 });
