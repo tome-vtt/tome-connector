@@ -415,7 +415,8 @@ async function importContent(plugin: TomeConnectorPlugin, scope: SyncScope): Pro
 			options = answer.options;
 			continue;
 		}
-		await upload(plugin, report, answer.manifest, cover.coverKey);
+		const chosen = cover.images.find((image) => image.key === cover.coverKey);
+		await upload(plugin, report, answer.manifest, chosen?.dmPath ?? null);
 		return;
 	}
 }
@@ -424,7 +425,7 @@ async function upload(
 	plugin: TomeConnectorPlugin,
 	report: PackageReport,
 	manifest: ImportManifest,
-	/** The chosen cover's vault path; an image's key is its path. */
+	/** The chosen cover's vault path, or null for none. */
 	coverPath: string | null,
 ): Promise<void> {
 	// Read before the notice opens: a file that fails to read throws to `runContentImport`'s report.

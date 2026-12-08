@@ -20,18 +20,25 @@ const shown = {
 	fields: new Map<string, Field>(),
 	toggles: new Map<string, Toggle>(),
 	buttons: new Map<string, () => void>(),
+	/** Clickable rows, such as the cover picker's pictures, by their label. */
+	options: new Map<string, () => void>(),
 };
 const notices: string[] = [];
 let opened: () => void = () => undefined;
 
 vi.mock('obsidian', () => {
 	const element = (): Record<string, unknown> => {
+		/** The text of the last span inside, which names a clickable div such as a cover option. */
+		let label: string | undefined;
 		const el: Record<string, unknown> = {
 			empty: () => undefined,
-			addEventListener: () => undefined,
-			createDiv: () => el,
+			addEventListener: (_type: string, listener: () => void) => {
+				if (label !== undefined) shown.options.set(label, listener);
+			},
+			createDiv: () => element(),
 			createEl: (tag: string, info?: { text?: string }) => {
 				if (info?.text !== undefined) shown.texts.push(info.text);
+				if (tag === 'span') label = info?.text;
 				const child = element();
 				child.addEventListener = (_type: string, listener: () => void) => {
 					if (info?.text !== undefined && tag === 'button') shown.buttons.set(info.text, listener);
@@ -53,6 +60,7 @@ vi.mock('obsidian', () => {
 			shown.fields.clear();
 			shown.toggles.clear();
 			shown.buttons.clear();
+			shown.options.clear();
 			this.onOpen();
 			opened();
 		}
@@ -511,6 +519,22 @@ describe("A book's cover", () => {
 		expect(posted[0]).not.toContain('name="cover"');
 	});
 
+	it('sends the picture chosen under "Change..." instead of the default', async () => {
+		await openImport(bookScope);
+
+		shown.buttons.get('Change...')?.();
+		shown.options.get('Adventurers at dawn')?.();
+		expect(shown.texts.slice(shown.texts.lastIndexOf('Cover image'))).toEqual([
+			'Cover image',
+			'Adventurers at dawn',
+			'Change...',
+		]);
+
+		await importIt();
+
+		expect(coversRead).toEqual([{ path: `${book}/img/dawn.webp`, kind: 'cover' }]);
+	});
+
 	it('keeps the chosen cover when a toggle reopens the dialog', async () => {
 		await openImport(bookScope);
 		shown.buttons.get('Change...')?.();
@@ -524,8 +548,11 @@ describe("A book's cover", () => {
 		expect(shown.texts).not.toContain('Front cover');
 	});
 
-	it('shows "No cover" and sends none for a folder with no pictures', async () => {
-		await openImport({ kind: 'folder', folder: { path: 'CLI/feats', name: 'feats' } });
+	it.each([
+		['a folder', { kind: 'folder' as const, folder: { path: 'CLI/feats', name: 'feats' } }],
+		['a tag', { kind: 'tag' as const, tag: 'ttrpg-cli/compendium/src/5e/xphb' }],
+	])('shows "No cover" and sends none for %s with no pictures', async (_name, scope) => {
+		await openImport(scope);
 
 		expect(shown.texts).toContain('No cover');
 		expect(shown.buttons.has('Change...')).toBe(false);
