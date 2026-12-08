@@ -36,10 +36,10 @@ prepare:
 cleanup:
   locks: [tests, merge]
 
-# lint.yml's own steps.
+# lint.yml's own steps. Like lint.yml, skipped for a change only to docs/ or root Markdown files.
 gate:
   - name: tests
-    paths: ["**"]
+    paths: ["**", "!docs/**", "!*.md"]
     run:
       - npm run build
       - npm test
