@@ -100,7 +100,7 @@ npm run build
 
 ## Versioning & releases
 
-- The tag sets the version: never bump `manifest.json` or `versions.json` in a commit. Push an `X.Y.Z` tag (no leading `v`) on the `main` merge commit; the release workflow stamps it into `manifest.json`, `package.json` and `versions.json`, builds, and drafts the release with `manifest.json`, `main.js` and `styles.css` attached (README, _Release_).
+- Only the `Set the release version` workflow changes the version: when a `release/vX.Y.Z` branch is pushed it merges `main` in and commits `X.Y.Z` into `manifest.json`, `package.json` and `versions.json`, and the release pull request carries it to `main`, where Obsidian reads it. Never bump the version in any other commit. Push an `X.Y.Z` tag (no leading `v`) on the `main` merge commit; the release workflow stamps it on the runner, builds, and drafts the release with `manifest.json`, `main.js` and `styles.css` attached (README, _Release_).
 - After the initial release, follow the process to add/update your plugin in the community catalog as required.
 
 ## Security, privacy, and compliance

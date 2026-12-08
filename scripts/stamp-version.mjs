@@ -1,6 +1,7 @@
 // Stamps the release tag's version into manifest.json, package.json and versions.json in the
 // current directory, so the built main.js and the uploaded manifest.json carry it. Run by
-// .github/workflows/release.yml on the runner; nothing is committed back from the build.
+// .github/workflows/release.yml on the runner, where nothing is committed back, and by
+// .github/workflows/release-version.yml, which commits it to the release branch.
 // Reads RELEASE_TAG (X.Y.Z or X.Y.Z-suffix, no v) and writes version and prerelease to
 // GITHUB_OUTPUT when set. Tested by tests/stampVersion.test.ts.
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
