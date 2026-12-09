@@ -3,10 +3,10 @@ name: Node.js build
 on:
     push:
         branches: [main, development]
-        paths-ignore: ['docs/**']
+        paths-ignore: ['docs/**', '*.md']
     pull_request:
         branches: ['**']
-        paths-ignore: ['docs/**']
+        paths-ignore: ['docs/**', '*.md']
     # release-version.yml starts it on the version commit it adds to a release branch.
     workflow_dispatch:
 

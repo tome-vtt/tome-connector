@@ -60,7 +60,7 @@ async function measure() {
 		}
 	});
 
-	const results = await eslint.lintFiles(['src/**/*.ts']);
+	const results = await eslint.lintFiles(['src/**/*.ts', 'cli/**/*.ts']);
 	const sizes = new Map();
 
 	for (const result of results) {

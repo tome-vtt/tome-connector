@@ -43,7 +43,7 @@ npm run build
 
 - ESLint is preconfigured with `eslint-plugin-obsidianmd` for Obsidian-specific rules.
 - Run `npm run lint` to lint the project.
-- A GitHub Action builds, tests and lints every pull request and every push to `development` or `main`. Other branches are not checked on push: Spider gates work branches locally, and the release-version workflow starts the build on the version commit it adds to a release branch. A merge to `main` whose tree equals its merged pull request's passing head skips the build. A push or pull request that changes only files under `docs/` is skipped.
+- A GitHub Action builds, tests and lints every pull request and every push to `development` or `main`. Other branches are not checked on push: Spider gates work branches locally, and the release-version workflow starts the build on the version commit it adds to a release branch. A merge to `main` whose tree equals its merged pull request's passing head skips the build. A push or pull request that changes only files under `docs/` or Markdown files at the repository root (such as `README.md` or `AGENTS.md`) is skipped, and the Spider gate skips its build, tests and lint for such a change too.
 
 ## File & folder conventions
 

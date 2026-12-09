@@ -312,6 +312,39 @@ Use `npm run dev` for a watch build. Production release artifacts are
 `main.js`, `manifest.json`, and `styles.css`; `main.js` is generated and should
 not be committed.
 
+### Import a content source without Obsidian
+
+`npm run import-content` imports one vault folder as a content source, with the
+same scan and upload as **Tome → Import as a Tome content source**, on a machine
+with no Obsidian. It is a separate Node command and is not part of `main.js`.
+
+```bash
+export TOME_API_KEY=...   # read from the environment only, never an argument
+npm run import-content -- <vault>/books/my-book https://tome.example.com \
+  --vault <vault> --license personal-use --save sent-package.multipart
+```
+
+- The first two arguments are the folder and the Tome server address.
+- `--vault` is the vault's root. A book folder's entries sit elsewhere in the
+  vault, so give it for a book. Without it, the folder's parent folder is used.
+- `--license` is required for book content, as the dialog requires a choice.
+  SRD content defaults to `CC-BY-4.0`.
+- `--save` writes the exact request sent to a file, so you can tell whether a
+  fault is in what the connector sent or in what Tome did with it.
+
+The command prints what it found by kind and Tome's answer, or why the request
+never reached Tome. It exits with `0` when Tome imported the package, `1` when
+there was nothing to import or the import failed, and `2` when an argument or
+the key is missing or unusable. The import keeps the
+dialog's defaults and sends no cover picture.
+
+For a server with a locally issued certificate, point Node at the certificate
+authority that issued it:
+
+```bash
+NODE_EXTRA_CA_CERTS=/path/to/local-ca.pem npm run import-content -- ...
+```
+
 ## Release
 
 To release, cut a `release/vX.Y.Z` branch from `development`, merge its pull
