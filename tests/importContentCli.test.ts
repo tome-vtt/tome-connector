@@ -174,8 +174,8 @@ describe('importFolder', () => {
 		expect(tome.requests).toHaveLength(0);
 	});
 
-	// fetch quotes a header value it refuses, so such a key would reach the output.
-	it.each(['abc\ndef', 'abc\u0000def', 'abc\u007fdef'])('refuses a key holding a control character, without echoing it', async (key) => {
+	// fetch's refusal of a header value it cannot send describes the value, so such a key would reach the output.
+	it.each(['abc\ndef', 'abc\u0000def', 'abc\u007fdef', 'abcĀdef'])('refuses a key holding %j, which no request header can carry, without echoing it', async (key) => {
 		const tome = recording();
 		const { code, output } = await run([join(vault, BOOK), 'https://tome.test/', '--vault', vault], { TOME_API_KEY: key }, tome.transport);
 

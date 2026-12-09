@@ -21,7 +21,7 @@ import { diskNotes } from './diskNotes';
  */
 
 const USAGE =
-	'Usage: npm run import-content -- <folder> <server> [--vault <dir>] [--license <licence>] [--save <file>]\n' +
+	'Usage: npm run import-content -- <folder> <server> [--vault <dir>] [--license <license>] [--save <file>]\n' +
 	'The API key is read from the TOME_API_KEY environment variable.';
 
 interface Input {
@@ -103,8 +103,10 @@ function readInput(argv: string[], env: Record<string, string | undefined>): Inp
 	// From the environment only, so the key shows in no process list or log.
 	const apiKey = env['TOME_API_KEY'] ?? '';
 	if (apiKey === '') return 'Set the API key in the TOME_API_KEY environment variable.';
-	// fetch's refusal of such a header value quotes the value, key and all.
-	if ([...apiKey].some((char) => char < ' ' || char === '\u007f')) return 'The API key in TOME_API_KEY holds a line break or other control character.';
+	// fetch's refusal of a header value it cannot send describes the value, key and all.
+	if ([...apiKey].some((char) => char < ' ' || char === '\u007f' || char > 'ÿ')) {
+		return 'The API key in TOME_API_KEY holds a line break or another character a request header cannot carry.';
+	}
 
 	const folder = resolve(folderArg);
 	if (!statSync(folder, { throwIfNoEntry: false })?.isDirectory()) return `There is no folder at ${folderArg}.`;
