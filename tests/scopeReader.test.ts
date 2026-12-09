@@ -114,14 +114,26 @@ describe('readScope', () => {
 		]);
 	});
 
-	it('passes over a note that cannot be read on a tag scan', async () => {
-		const source = vault({ 'A/1.md': ['#tome'], 'A/gone.md': ['#tome'] });
+	it.each([
+		['tag', { kind: 'tag' as const, tag: 'tome' }],
+		[
+			'book',
+			{
+				kind: 'book' as const,
+				folder: { path: 'Books/WoW', name: 'WoW' },
+				title: 'WoW',
+				tag: 'compendium/src/5e/wow',
+			},
+		],
+	])('passes over a note that cannot be read on a %s scan', async (_, scope) => {
+		const tags = ['#tome', '#compendium/src/5e/wow'];
+		const source = vault({ 'A/1.md': tags, 'A/gone.md': tags, 'B/3.md': tags });
 		const failing: NoteSource = {
 			...source,
 			read: (path) => (path === 'A/gone.md' ? Promise.reject(new Error('ENOENT')) : source.read(path)),
 		};
 
-		expect((await readScope(failing, { kind: 'tag', tag: 'tome' })).map((note) => note.path)).toEqual(['A/1.md']);
+		expect((await readScope(failing, scope)).map((note) => note.path)).toEqual(['A/1.md', 'B/3.md']);
 	});
 });
 

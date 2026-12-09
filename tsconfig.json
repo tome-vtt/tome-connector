@@ -36,5 +36,5 @@
 	// matches a declaration with the matching extension. Declarations emit
 	// nothing, and esbuild only follows `src/main.ts`, so nothing here reaches
 	// the shipped bundle.
-	"include": ["src/**/*.ts", "tests/**/*.ts", "scripts/**/*.d.mts"]
+	"include": ["src/**/*.ts", "cli/**/*.ts", "tests/**/*.ts", "scripts/**/*.d.mts"]
 }

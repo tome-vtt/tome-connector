@@ -40,7 +40,7 @@ export default defineConfig(
 		// Both are run with `--max-warnings=0`, so `warn` here means "fails the
 		// build, and reads as a size problem rather than a correctness one" - the
 		// severity is about how it reports, not whether it blocks.
-		files: ['src/**/*.ts'],
+		files: ['src/**/*.ts', 'cli/**/*.ts'],
 		rules: {
 			// `error` and `warn` survive: a plugin has no server log to fall back on,
 			// and every one of the sixteen here is reporting a genuine failure to a
@@ -65,6 +65,17 @@ export default defineConfig(
 		files: ['src/**/*.ts'],
 		rules: {
 			'obsidianmd/ui/sentence-case': 'off',
+		},
+	},
+	{
+		// The import command runs under Node and is bundled on its own, never into main.js:
+		// Node's modules are what it reads files with, and with no `requestUrl` outside
+		// Obsidian, `fetch` is its transport.
+		files: ['cli/**/*.ts'],
+		languageOptions: { globals: { ...globals.node } },
+		rules: {
+			'obsidianmd/no-nodejs-modules': 'off',
+			'no-restricted-globals': 'off',
 		},
 	},
 	{
