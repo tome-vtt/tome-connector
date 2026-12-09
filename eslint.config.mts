@@ -68,6 +68,17 @@ export default defineConfig(
 		},
 	},
 	{
+		// The import command runs under Node and is bundled on its own, never into main.js:
+		// Node's modules are what it reads files with, and with no `requestUrl` outside
+		// Obsidian, `fetch` is its transport.
+		files: ['cli/**/*.ts'],
+		languageOptions: { globals: { ...globals.node } },
+		rules: {
+			'obsidianmd/no-nodejs-modules': 'off',
+			'no-restricted-globals': 'off',
+		},
+	},
+	{
 		// Tests are never bundled into main.js, so the rules that exist to keep
 		// the shipped plugin loadable on mobile do not apply to them. The size
 		// rules are off for the reason the client turns them off for specs: a

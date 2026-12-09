@@ -11,7 +11,8 @@
 		"dev": "node esbuild.config.mjs",
 		"build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
 		"test": "vitest run --dir tests",
-		"lint": "eslint . --max-warnings=0 && node scripts/verify-function-sizes.mjs"
+		"lint": "eslint . --max-warnings=0 && node scripts/verify-function-sizes.mjs",
+		"import-content": "esbuild cli/run.ts --bundle --platform=node --format=cjs --log-level=warning --outfile=dist/import-content.cjs && node dist/import-content.cjs"
 	},
 	"keywords": [],
 	"author": "Tome Gaming",

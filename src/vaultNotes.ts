@@ -1,6 +1,7 @@
 import { TFile, getFrontMatterInfo, parseFrontMatterTags, parseYaml } from 'obsidian';
 import type { App } from 'obsidian';
 
+import { frontmatterMap, inlineTags } from './noteText';
 import type { NoteSource } from './scopeReader';
 import type { Note } from './recognizers/note';
 
@@ -25,37 +26,7 @@ export function vaultNotes(app: App): NoteSource {
 			if (!(file instanceof TFile)) throw new Error(`"${path}" no longer exists in the vault.`);
 			const content = await app.vault.read(file);
 			const info = getFrontMatterInfo(content);
-			return { path, content, frontmatter: info.exists ? frontmatterMap(info.frontmatter) : null };
+			return { path, content, frontmatter: info.exists ? frontmatterMap(info.frontmatter, parseYaml) : null };
 		},
 	};
-}
-
-/** Parsed frontmatter, or null when it is not a YAML map: what Obsidian's cache gives such a note. */
-function frontmatterMap(yaml: string): Record<string, unknown> | null {
-	try {
-		const parsed: unknown = parseYaml(yaml);
-		return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
-			? (parsed as Record<string, unknown>)
-			: null;
-	} catch {
-		return null;
-	}
-}
-
-/**
- * The `#tags` written in a note's body, each with its `#`, as Obsidian would index them.
- *
- * ponytail: a regex over the body with code and `%%comments%%` removed, not Obsidian's
- * own parser; it can differ on rare markup (a fence inside a callout or list, indented
- * code, an HTML comment). Obsidian offers no tag parser for raw text; adopt one if it does.
- */
-function inlineTags(body: string): string[] {
-	const prose = body
-		.replace(/^(```|~~~)[\s\S]*?^\1/gm, '')
-		.replace(/`[^`\n]*`/g, '')
-		.replace(/%%[\s\S]*?%%/g, '');
-	return [...prose.matchAll(/(?:^|\s)#([\p{L}\p{N}_/-]+)/gu)]
-		.map((match) => match[1] ?? '')
-		.filter((tag) => /[^\d]/.test(tag))
-		.map((tag) => `#${tag}`);
 }
