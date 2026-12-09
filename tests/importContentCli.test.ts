@@ -174,6 +174,17 @@ describe('importFolder', () => {
 		expect(tome.requests).toHaveLength(0);
 	});
 
+	// fetch quotes a header value it refuses, so such a key would reach the output.
+	it.each(['abc\ndef', 'abc\u0000def', 'abc\u007fdef'])('refuses a key holding a control character, without echoing it', async (key) => {
+		const tome = recording();
+		const { code, output } = await run([join(vault, BOOK), 'https://tome.test/', '--vault', vault], { TOME_API_KEY: key }, tome.transport);
+
+		expect(code).toBe(2);
+		expect(output).toContain('TOME_API_KEY');
+		expect(output).not.toContain('abc');
+		expect(tome.requests).toHaveLength(0);
+	});
+
 	it('refuses a folder that does not exist', async () => {
 		const { code, output } = await run([join(vault, 'books/missing'), 'https://tome.test/'], { TOME_API_KEY: KEY });
 

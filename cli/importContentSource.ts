@@ -103,6 +103,8 @@ function readInput(argv: string[], env: Record<string, string | undefined>): Inp
 	// From the environment only, so the key shows in no process list or log.
 	const apiKey = env['TOME_API_KEY'] ?? '';
 	if (apiKey === '') return 'Set the API key in the TOME_API_KEY environment variable.';
+	// fetch's refusal of such a header value quotes the value, key and all.
+	if ([...apiKey].some((char) => char < ' ' || char === '\u007f')) return 'The API key in TOME_API_KEY holds a line break or other control character.';
 
 	const folder = resolve(folderArg);
 	if (!statSync(folder, { throwIfNoEntry: false })?.isDirectory()) return `There is no folder at ${folderArg}.`;
