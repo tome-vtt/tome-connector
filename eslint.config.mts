@@ -40,7 +40,7 @@ export default defineConfig(
 		// Both are run with `--max-warnings=0`, so `warn` here means "fails the
 		// build, and reads as a size problem rather than a correctness one" - the
 		// severity is about how it reports, not whether it blocks.
-		files: ['src/**/*.ts'],
+		files: ['src/**/*.ts', 'cli/**/*.ts'],
 		rules: {
 			// `error` and `warn` survive: a plugin has no server log to fall back on,
 			// and every one of the sixteen here is reporting a genuine failure to a

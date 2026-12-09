@@ -332,9 +332,10 @@ npm run import-content -- <vault>/books/my-book https://tome.example.com \
 - `--save` writes the exact request sent to a file, so you can tell whether a
   fault is in what the connector sent or in what Tome did with it.
 
-The command prints what it found by kind and Tome's answer. It exits with `0`
-when Tome imported the package, `1` when there was nothing to import or Tome
-refused it, and `2` when an argument or the key is missing. The import keeps the
+The command prints what it found by kind and Tome's answer, or why the request
+never reached Tome. It exits with `0` when Tome imported the package, `1` when
+there was nothing to import or the import failed, and `2` when an argument or
+the key is missing. The import keeps the
 dialog's defaults and sends no cover picture.
 
 For a server with a locally issued certificate, point Node at the certificate

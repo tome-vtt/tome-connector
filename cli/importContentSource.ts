@@ -3,7 +3,7 @@ import { writeFile } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 
-import { scanCompendium, uploadPackage, suggestedKey, suggestedName, type ImportHttp } from '../src/contentImport';
+import { scanCompendium, suggestedKey, suggestedName, uploadPackage, type ImportHttp } from '../src/contentImport';
 import { validateManifest, type ImportManifest } from '../src/recognizers/compendium/importRequest';
 import { describeCounts, isEmpty, type PackageReport } from '../src/recognizers/compendium/package';
 import { describeScope, type SyncScope } from '../src/scopeReader';
@@ -61,6 +61,7 @@ export async function importFolder(
 	describeReport(report, scan.scope, print);
 
 	// What the dialog starts with; only the licence, which it never guesses for book content, is the caller's.
+	// ponytail: mirrors ConfirmImportModal's defaults; shared, they cost the plugin bundle bytes the ticket forbids.
 	const manifest: ImportManifest = {
 		key: suggestedKey(scan.scope),
 		name: suggestedName(scan.scope),
@@ -74,9 +75,10 @@ export async function importFolder(
 		return 2;
 	}
 
-	const outcome = await uploadPackage(sender(input, transport, print), manifest, report);
+	const tome = { answered: false };
+	const outcome = await uploadPackage(sender(input, transport, print, tome), manifest, report);
 	if (!outcome.ok) {
-		print(`Import refused: ${outcome.message}`);
+		print(`${tome.answered ? 'Tome refused the import' : 'Import failed before Tome answered'}: ${outcome.message}`);
 		return 1;
 	}
 	print(`Imported "${manifest.name}" as ${manifest.key}.`);
@@ -127,13 +129,30 @@ function describeReport(report: PackageReport, scope: SyncScope, print: (line: s
 	if (report.failed.length > 0) print(`Could not read, left out: ${report.failed.join(', ')}`);
 }
 
-/** Posts through the plugin's Tome client, saving the body first when asked, and prints Tome's answer. */
-function sender(input: Input, transport: TomeTransport, print: (line: string) => void): ImportHttp {
-	const http = createTomeHttp(transport);
+/**
+ * Posts through the plugin's Tome client, saving the body first when asked, prints Tome's
+ * answer, and notes in `tome` whether one came.
+ */
+function sender(
+	input: Input,
+	transport: TomeTransport,
+	print: (line: string) => void,
+	tome: { answered: boolean },
+): ImportHttp {
+	const http = createTomeHttp(async (request) => {
+		try {
+			return await transport(request);
+		} catch (error) {
+			// `fetch` says only "fetch failed"; why (a certificate, a refused connection) is in its `cause`.
+			const cause = (error as { cause?: unknown } | null)?.cause;
+			throw new Error(cause === undefined ? describeError(error) : `${describeError(error)}: ${describeError(cause)}`);
+		}
+	});
 	return async (path, body, contentType) => {
 		if (input.save !== undefined) await writeFile(input.save, new Uint8Array(body));
 		const result = await http.postMultipart({ baseUrl: input.baseUrl, path, apiKey: input.apiKey }, body, contentType);
-		if (result.status !== 0) print(`Tome answered ${result.status}: ${result.text}`);
+		tome.answered = result.status !== 0;
+		if (tome.answered) print(`Tome answered ${result.status}: ${result.text}`);
 		return result;
 	};
 }

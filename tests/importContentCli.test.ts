@@ -40,8 +40,9 @@ const BOOK = 'books/world-of-warcraft';
 const files: Record<string, string> = {
 	[`${BOOK}/chapter-1.md`]:
 		'---\ntags: [ttrpg-cli/compendium/src/5e/wow]\n---\n# Chapter 1\n\nThe brewmasters of the north. #lore\n',
+	// Its tag as a plain string rather than a list, which Obsidian reads all the same.
 	'compendium/feats/brewmaster-wow.md':
-		'---\ncssclasses: [json5e-feat]\ntags: [ttrpg-cli/compendium/src/5e/wow]\n---\n' +
+		'---\ncssclasses: [json5e-feat]\ntags: ttrpg-cli/compendium/src/5e/wow\n---\n' +
 		'# Brewmaster\n*Source: World of Warcraft p. 12*\n\nYou gain the following benefits.\n\n' +
 		'**Brew.** You brew a drink.\n',
 	'compendium/feats/alert-other.md':
@@ -177,8 +178,48 @@ describe('importFolder', () => {
 		const { code, output } = await run([join(vault, 'books/missing'), 'https://tome.test/'], { TOME_API_KEY: KEY });
 
 		expect(code).not.toBe(0);
-		expect(output).toContain('books/missing');
+		expect(output).toContain('There is no folder at');
 		expect(output).not.toContain(KEY);
+	});
+
+	it('refuses a folder outside the vault it is given', async () => {
+		const elsewhere = join(root, 'elsewhere');
+		mkdirSync(elsewhere);
+
+		const { code, output } = await run([elsewhere, 'https://tome.test/', '--vault', vault], { TOME_API_KEY: KEY });
+
+		expect(code).not.toBe(0);
+		expect(output).toContain('is not a folder inside');
+	});
+
+	it('leaves out notes in dot folders, as Obsidian does', async () => {
+		mkdirSync(join(vault, '.trash'));
+		writeFileSync(join(vault, '.trash/brewmaster-old.md'), files['compendium/feats/brewmaster-wow.md'] ?? '');
+
+		const { code, output } = await run(
+			[join(vault, BOOK), 'https://tome.test/', '--vault', vault, '--license', 'personal-use'],
+			{ TOME_API_KEY: KEY },
+		);
+
+		expect(code).toBe(0);
+		expect(output).toContain('Found 1 feat');
+	});
+
+	it('says Tome was never reached, with the cause, when the request fails', async () => {
+		const unreachable = () =>
+			Promise.reject(
+				Object.assign(new TypeError('fetch failed'), { cause: new Error('self-signed certificate in certificate chain') }),
+			);
+
+		const { code, output } = await run(
+			[join(vault, BOOK), 'https://tome.test/', '--vault', vault, '--license', 'personal-use'],
+			{ TOME_API_KEY: KEY },
+			unreachable,
+		);
+
+		expect(code).not.toBe(0);
+		expect(output).toContain('Import failed before Tome answered: fetch failed: self-signed certificate in certificate chain');
+		expect(output).not.toContain('refused');
 	});
 
 	it('refuses when the folder and server are not both given', async () => {
@@ -198,7 +239,7 @@ describe('importFolder', () => {
 		);
 
 		expect(code).not.toBe(0);
-		expect(output).toContain('You have reached the content source limit for your plan.');
+		expect(output).toContain('Tome refused the import: You have reached the content source limit for your plan.');
 		expect(output).not.toContain(KEY);
 	});
 
