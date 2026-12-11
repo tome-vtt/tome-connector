@@ -314,4 +314,11 @@ describe('diskNotes', () => {
 
 		expect(notes.tags(await notes.read('hashed.md'))).toEqual(['#ttrpg-cli/compendium/src/5e/wow', '#lore']);
 	});
+
+	it('reads tags: over tag:, and leaves out the empty pieces of a tag string', async () => {
+		writeFileSync(join(vault, 'both.md'), "---\ntags: 'lore, wow,'\ntag: other\n---\n# Both\n");
+		const notes = diskNotes(vault);
+
+		expect(notes.tags(await notes.read('both.md'))).toEqual(['#lore', '#wow']);
+	});
 });
