@@ -25,6 +25,7 @@ vi.mock('obsidian', () => {
 
 import { TFile } from 'obsidian';
 import type { App } from 'obsidian';
+import { diskNotes } from '../cli/diskNotes';
 import { importFolder } from '../cli/importContentSource';
 import { scanCompendium, suggestedKey, suggestedName, uploadPackage } from '../src/contentImport';
 import type { TomeRequest, TomeResponse } from '../src/tomeHttp';
@@ -233,6 +234,35 @@ describe('importFolder', () => {
 		expect(output).not.toContain('refused');
 	});
 
+	it('finds a book entry tagged through tag: when it has no tags:', async () => {
+		writeFileSync(
+			join(vault, 'compendium/feats/tinker-wow.md'),
+			'---\ncssclasses: [json5e-feat]\ntag: ttrpg-cli/compendium/src/5e/wow\n---\n' +
+				'# Tinker\n*Source: World of Warcraft p. 13*\n\nYou gain the following benefits.\n\n**Tinker.** You tinker.\n',
+		);
+
+		const { code, output } = await run(
+			[join(vault, BOOK), 'https://tome.test/', '--vault', vault, '--license', 'personal-use'],
+			{ TOME_API_KEY: KEY },
+		);
+
+		expect(code).toBe(0);
+		expect(output).toContain('Found 2 feats');
+	});
+
+	it('refuses a third positional argument with the usage, sending nothing', async () => {
+		const tome = recording();
+		const { code, output } = await run(
+			[join(vault, BOOK), 'https://tome.test/', 'extra', '--vault', vault, '--license', 'personal-use'],
+			{ TOME_API_KEY: KEY },
+			tome.transport,
+		);
+
+		expect(code).toBe(2);
+		expect(output).toContain('Usage');
+		expect(tome.requests).toHaveLength(0);
+	});
+
 	it('refuses when the folder and server are not both given', async () => {
 		const { code, output } = await run([join(vault, BOOK)], { TOME_API_KEY: KEY });
 
@@ -274,5 +304,14 @@ describe('importFolder', () => {
 		expect(code).not.toBe(0);
 		expect(output).toContain('No compendium content');
 		expect(tome.requests).toHaveLength(0);
+	});
+});
+
+describe('diskNotes', () => {
+	it('reads a frontmatter tag written with its # as that tag, not with a second #', async () => {
+		writeFileSync(join(vault, 'hashed.md'), "---\ntags: ['#ttrpg-cli/compendium/src/5e/wow', lore]\n---\n# Hashed\n");
+		const notes = diskNotes(vault);
+
+		expect(notes.tags(await notes.read('hashed.md'))).toEqual(['#ttrpg-cli/compendium/src/5e/wow', '#lore']);
 	});
 });
