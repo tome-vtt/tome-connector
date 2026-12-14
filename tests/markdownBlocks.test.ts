@@ -33,6 +33,10 @@ describe('extractFencedBlocks', () => {
 		expect(extractFencedBlocks(cliNote)[0]?.startLine).toBe(9);
 	});
 
+	it('reports the closing line, past a body that holds a shorter fence', () => {
+		expect(extractFencedBlocks('intro\n````markdown\n```\ninner\n```\n````\nafter')[0]?.endLine).toBe(5);
+	});
+
 	it('finds several blocks of different languages', () => {
 		const blocks = extractFencedBlocks('```encounter\nname: A\n```\n\n```leaflet\nid: m\n```');
 
@@ -74,6 +78,7 @@ describe('extractFencedBlocks', () => {
 	/** Runs to end of file rather than vanishing, which is what a renderer does. */
 	it('keeps an unterminated fence', () => {
 		expect(extractFencedBlocks('```statblock\nx: 1')[0]?.source).toBe('x: 1');
+		expect(extractFencedBlocks('```statblock\nx: 1')[0]?.endLine).toBeNull();
 	});
 
 	it('finds nothing in a note with no fences', () => {

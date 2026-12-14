@@ -19,7 +19,8 @@ import { equipmentItemBody, magicItemBody, spellBody } from './libraryItemBody';
 import { PLAYER_CHARACTER_PROPERTIES, playerCharacterBody, type PlayerCharacterBody } from './playerCharacterBody';
 import { unwrapWikilink, type MapReference } from './recognizers/map';
 import { noteName } from './recognizers/note';
-import { extractFencedBlocks } from './recognizers/markdownBlocks';
+import { BLOCK_KINDS } from './blockKinds';
+import { extractFencedBlocks, type FencedBlock } from './recognizers/markdownBlocks';
 import { creatureLabel, type Sendable, type SendableKind, type SendableParse } from './recognizers/noteScan';
 import { mapToNpcPayload, type NpcPayload } from './recognizers/statblockCreature';
 import { TOME_ROUTES, type TomeRoute } from './routes';
@@ -292,8 +293,8 @@ export async function sendScannedToTome(
 	destination: Destination,
 ): Promise<SendResult> {
 	const { fence, path } = sendable;
-	if (fence) {
-		const kind = (fence.language === 'statblock' ? 'creature' : fence.language) as TomeBlockKind;
+	const kind = BLOCK_KINDS.find((row) => row.language === fence?.language)?.writeBack;
+	if (fence && kind) {
 		return sendBlockToTome(ports, sendable, destination, { kind, lines: (content) => fenceLines(content, fence) });
 	}
 	const result = await sendToTome(ports, sendable, destination);
@@ -305,13 +306,14 @@ export async function sendScannedToTome(
 /**
  * Where the scanned fence sits in the note's text now: the first fence in its language whose
  * text is unchanged, or null when it was edited or removed since the scan. A write-back
- * changes only its own block, so the next block of the same note is still found.
+ * changes only its own block, so the next block of the same note is still found. A fence
+ * nobody closed is null too: there is no closing line to write the id before.
  */
-function fenceLines(content: string, scanned: { language: string; source: string }): BlockLines | null {
+function fenceLines(content: string, scanned: Pick<FencedBlock, 'language' | 'source'>): BlockLines | null {
 	const fence = extractFencedBlocks(content).find(
 		(candidate) => candidate.language === scanned.language && candidate.source === scanned.source,
 	);
-	return fence ? { lineStart: fence.startLine, lineEnd: fence.startLine + fence.source.split('\n').length + 1 } : null;
+	return fence && fence.endLine !== null ? { lineStart: fence.startLine, lineEnd: fence.endLine } : null;
 }
 
 /**

@@ -74,6 +74,18 @@ describe('a whole-note send writes the Tome id back', () => {
 		);
 	});
 
+	it('writes the id into the sent fence, not an earlier one in another language with the same text', async () => {
+		const path = 'Encounters/Ambush.md';
+		const content = 'Written as:\n```yaml\nname: Ambush\n```\n\n```encounter\nname: Ambush\n```\n';
+		const { ports, notes } = tome({ notes: { [path]: { content } } });
+
+		await scanAndSend(ports, path, content);
+
+		expect(notes[path]!.content).toBe(
+			`Written as:\n\`\`\`yaml\nname: Ambush\n\`\`\`\n\n\`\`\`encounter\nname: Ambush\nid: ${tomeId(1)}\n\`\`\`\n`,
+		);
+	});
+
 	it('writes the id into a statblock fence', async () => {
 		const path = 'Bestiary/Goblin.md';
 		const content = '```statblock\nname: Goblin\nstats: [8, 14, 10, 10, 8, 8]\n```';
@@ -91,6 +103,27 @@ describe('a whole-note send writes the Tome id back', () => {
 		await scanAndSend(ports, path, '```encounter\nname: Ambush\n```\n');
 
 		expect(notes[path]!.content).toBe('```encounter\nname: Ambush at dusk\n```\n');
+	});
+
+	it('leaves a fence nobody closed as it is, rather than gluing the id onto its last line', async () => {
+		const path = 'Encounters/Ambush.md';
+		const content = '```encounter\nname: Ambush';
+		const { ports, sent, notes } = tome({ notes: { [path]: { content } } });
+
+		await scanAndSend(ports, path, content);
+
+		expect(sent).toHaveLength(1);
+		expect(notes[path]!.content).toBe(content);
+	});
+
+	it('writes no id onto a library item, whose body carries none', async () => {
+		const path = 'Items/Rope.md';
+		const { ports, sent, frontmatter } = tome({ notes: { [path]: { content: '' } } });
+
+		await scanAndSend(ports, path, '# Rope\n\nFifty feet of hempen rope.', { cssclasses: ['json5e-item'] });
+
+		expect(bodyOf(sent[0]).name).toBe('Rope');
+		expect(frontmatter).toEqual({});
 	});
 
 	it("records a frontmatter creature's id as tome_id, which its next send carries", async () => {

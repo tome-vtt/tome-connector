@@ -12,7 +12,7 @@
  * see the header of `tomeChapterPlan.ts`.
  */
 
-import { extractFencedBlocks } from './markdownBlocks';
+import { extractFencedBlocks, type FencedBlock } from './markdownBlocks';
 import { asRecord } from '../shared';
 import type { SpellNote } from '../libraryItemBody';
 import { cliNoteType } from './compendium/cliNote';
@@ -50,7 +50,7 @@ export type Sendable = SendableParse & {
 	/** What the preview lists it as. */
 	label: string;
 	/** The fence it was read from, so the send can write Tome's id back into it; absent for a whole-note parse. */
-	fence?: { language: string; source: string };
+	fence?: Pick<FencedBlock, 'language' | 'source'>;
 };
 
 export type SendableKind = Sendable['kind'];

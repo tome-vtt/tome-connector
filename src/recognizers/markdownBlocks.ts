@@ -18,6 +18,8 @@ export interface FencedBlock {
 	source: string;
 	/** 0-based line index of the opening fence, so a caller can write an id back. */
 	startLine: number;
+	/** 0-based line index of the closing fence; null when the fence runs to end of file. */
+	endLine: number | null;
 }
 
 /**
@@ -51,6 +53,7 @@ export function extractFencedBlocks(markdown: string): FencedBlock[] {
 		const startLine = index;
 
 		const body: string[] = [];
+		let endLine: number | null = null;
 		index += 1;
 		while (index < lines.length) {
 			const candidate = lines[index] ?? '';
@@ -61,6 +64,7 @@ export function extractFencedBlocks(markdown: string): FencedBlock[] {
 				(close[2] ?? '').length >= marker.length &&
 				(close[3] ?? '') === ''
 			) {
+				endLine = index;
 				index += 1;
 				break;
 			}
@@ -71,7 +75,7 @@ export function extractFencedBlocks(markdown: string): FencedBlock[] {
 		// An unterminated fence runs to end of file, which is what a renderer does
 		// too. Dropping it instead would silently lose the last block in a note
 		// somebody forgot to close.
-		blocks.push({ language, source: body.join('\n'), startLine });
+		blocks.push({ language, source: body.join('\n'), startLine, endLine });
 	}
 
 	return blocks;
