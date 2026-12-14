@@ -80,65 +80,72 @@ function warnUninlinedResources(bodyHtml: string): void {
  */
 export const runFolderExport = oneAtATime(
 	async (plugin: TomeConnectorPlugin, folder: TFolder): Promise<void> => {
-		if (!canStartFolderExport(plugin)) return;
-		const campaign = await chooseCampaign(plugin, 'Import');
-		if (campaign === null) return;
-
-		// A vault-root folder has an empty name; use the vault's name.
-		const title = folder.name || plugin.app.vault.getName();
-		const plan = buildChapterPlan(toFolderNode(folder));
-		const total = countChapters(plan);
-		if (total === 0) {
-			new Notice(`Tome connector: "${title}" has no notes to send.`);
-			return;
-		}
-
-		const progress = new TomeProgressNotice(`Tome connector: preparing "${title}"…`);
-		// One bar: each chapter, then building the PDF and uploading as a step each.
-		const totalSteps = total + 2;
-		progress.setProgress(0, totalSteps);
-		const host = document.body.createDiv({ cls: 'tome-export-host' });
-		const component = new Component();
-		component.load();
-
+		// Every caller fires this with `void`, so anything thrown would go unseen.
 		try {
-			const built = await buildExportDocument(plugin, host, component, plan, (message, done) => {
-				progress.setMessage(`Tome connector: ${message}`);
-				if (done !== undefined) progress.setProgress(done, totalSteps);
-			});
-
-			progress.setMessage('Tome connector: building the PDF…');
-			progress.setProgress(total, totalSteps);
-			// `outerHTML`: the root div carries the classes the print stylesheet keys off.
-			const bodyHtml = built.root.outerHTML;
-			warnUninlinedResources(bodyHtml);
-			const pdf = await printHtmlToPdf({
-				bodyHtml,
-				bodyClass: printBodyClass(document.body.className),
-				headHtml: document.head.innerHTML,
-			});
-
-			progress.setMessage(`Tome connector: uploading "${title}" (${formatBytes(pdf.byteLength)})…`);
-			progress.setProgress(total + 1, totalSteps);
-			await uploadReferencePdf(plugin, pdf, title, campaign.id);
-			progress.setProgress(totalSteps, totalSteps);
-
-			progress.hide();
-			reportSuccess(title, total, built, campaign.name);
+			await exportFolder(plugin, folder);
 		} catch (error) {
-			progress.hide();
 			console.error('Tome Connector: failed to export folder', error);
-			const message = describeError(error);
-			new Notice(`Tome connector: ${message}`);
-		} finally {
-			// The component owns every child renderer the post-processors created,
-			// so it has to outlive serialization - but not this function.
-			component.unload();
-			host.remove();
+			new Notice(`Tome connector: ${describeError(error)}`);
 		}
 	},
 	() => new Notice('Tome connector: an export is already running.'),
 );
+
+async function exportFolder(plugin: TomeConnectorPlugin, folder: TFolder): Promise<void> {
+	if (!canStartFolderExport(plugin)) return;
+	const campaign = await chooseCampaign(plugin, 'Import');
+	if (campaign === null) return;
+
+	// A vault-root folder has an empty name; use the vault's name.
+	const title = folder.name || plugin.app.vault.getName();
+	const plan = buildChapterPlan(toFolderNode(folder));
+	const total = countChapters(plan);
+	if (total === 0) {
+		new Notice(`Tome connector: "${title}" has no notes to send.`);
+		return;
+	}
+
+	const host = document.body.createDiv({ cls: 'tome-export-host' });
+	const component = new Component();
+	const progress = new TomeProgressNotice(`Tome connector: preparing "${title}"…`);
+	// One bar: each chapter, then building the PDF and uploading as a step each.
+	const totalSteps = total + 2;
+	progress.setProgress(0, totalSteps);
+
+	try {
+		component.load();
+		const built = await buildExportDocument(plugin, host, component, plan, (message, done) => {
+			progress.setMessage(`Tome connector: ${message}`);
+			if (done !== undefined) progress.setProgress(done, totalSteps);
+		});
+
+		progress.setMessage('Tome connector: building the PDF…');
+		progress.setProgress(total, totalSteps);
+		// `outerHTML`: the root div carries the classes the print stylesheet keys off.
+		const bodyHtml = built.root.outerHTML;
+		warnUninlinedResources(bodyHtml);
+		const pdf = await printHtmlToPdf({
+			bodyHtml,
+			bodyClass: printBodyClass(document.body.className),
+			headHtml: document.head.innerHTML,
+		});
+
+		progress.setMessage(`Tome connector: uploading "${title}" (${formatBytes(pdf.byteLength)})…`);
+		progress.setProgress(total + 1, totalSteps);
+		await uploadReferencePdf(plugin, pdf, title, campaign.id);
+		progress.setProgress(totalSteps, totalSteps);
+
+		progress.hide();
+		reportSuccess(title, total, built, campaign.name);
+	} finally {
+		// A failure is reported by `runFolderExport`; the bar must not stay behind it.
+		progress.hide();
+		// The component owns every child renderer the post-processors created,
+		// so it has to outlive serialization - but not this function.
+		component.unload();
+		host.remove();
+	}
+}
 
 function reportSuccess(
 	title: string,

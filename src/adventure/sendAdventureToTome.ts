@@ -7,7 +7,6 @@ import { oneAtATime } from '../oneAtATime';
 import type { ScanWarning } from '../recognizers/noteScan';
 import { describeError } from '../shared';
 import { tomeHttp } from '../tomeApiClient';
-import { sentTo } from '../tomeHttp';
 import { chosenCampaign, loadCampaignChoice, rememberCampaign, type TomeCampaign } from '../tomeCampaigns';
 import { getApiKey } from '../tomeConnectorSettings';
 import { readImageAsDataUri } from '../tomeImageEmbedding';
@@ -17,6 +16,7 @@ import { TOME_ROUTES } from '../routes';
 import { renderWarnings } from '../syncVaultToTome';
 import { entitiesPass, imagesPass, isEntityTarget, isImageTarget, type PassDeps } from './adventurePasses';
 import { AdventureReviewModal } from './adventureReviewModal';
+import { describeAdventureImport } from './adventureImportNotice';
 import { buildAdventurePlan } from './adventureVault';
 import { renderBlockText, type ResolvedEntityLink } from './adventureLinkRewrite';
 import { writeAdventureIdsToVault } from './writeAdventureIdsToVault';
@@ -227,17 +227,19 @@ interface ImportAdventureResponseBody {
 function reportImport(
 	plan: AdventurePlan,
 	response: ImportAdventureResponseBody,
-	failures: number,
+	{ failures, replaced }: { failures: number; replaced: number },
 	campaignName: string,
 	warnings: ScanWarning[],
 ): void {
-	const parts = [
-		`${response.chaptersCreated + response.chaptersMatched} chapters`,
-		`${response.scenesCreated + response.scenesMatched} scenes`,
-		`${response.blocksWritten} blocks`,
-	];
-	const failureNote = failures > 0 ? ` ${failures} item${failures === 1 ? '' : 's'} failed - see the console.` : '';
-	const message = `Tome connector: ${sentTo(`"${plan.title}"`, campaignName)} - ${parts.join(', ')}.${failureNote}`;
+	const message = describeAdventureImport({
+		title: plan.title,
+		campaignName,
+		chapters: response.chaptersCreated + response.chaptersMatched,
+		scenes: response.scenesCreated + response.scenesMatched,
+		blocks: response.blocksWritten,
+		failures,
+		replaced,
+	});
 	// A notice listing what was not read in full stays until dismissed, so there is time to read it.
 	new Notice(
 		createFragment((fragment) => {
@@ -299,6 +301,14 @@ function reportAdventureFailures(
 	return failureCount;
 }
 
+/** How many uploads replaced an existing library item of the same name. */
+function countReplaced(
+	entityReport: BulkReport<PlannedEntity>,
+	imageReport: BulkReport<PlannedImage>,
+): number {
+	return [...entityReport.sent, ...imageReport.sent].filter((outcome) => outcome.replaced).length;
+}
+
 /** The upload passes over the vault: the send module's Obsidian ports and the vault's notes. */
 function passDeps(plugin: TomeConnectorPlugin, warnings: ScanWarning[]): PassDeps {
 	return {
@@ -313,11 +323,26 @@ function passDeps(plugin: TomeConnectorPlugin, warnings: ScanWarning[]): PassDep
 export async function runAdventureImport(
 	plugin: TomeConnectorPlugin,
 	plan: AdventurePlan,
+	campaign: TomeCampaign,
+): Promise<void> {
+	const notice = new TomeProgressNotice(`Tome connector: checking what Tome already has for "${plan.title}"…`);
+	try {
+		await importAdventure(plugin, plan, campaign, notice);
+	} catch (error) {
+		// The caller reports it; the bar must not stay on screen behind that.
+		notice.hide();
+		throw error;
+	}
+}
+
+async function importAdventure(
+	plugin: TomeConnectorPlugin,
+	plan: AdventurePlan,
 	{ id: campaignId, name: campaignName }: TomeCampaign,
+	notice: TomeProgressNotice,
 ): Promise<void> {
 	const apiKey = getApiKey(plugin);
 	const baseUrl = plugin.settings.baseUrl;
-	const notice = new TomeProgressNotice(`Tome connector: checking what Tome already has for "${plan.title}"…`);
 	if (!(await resolveAdventureLinks(baseUrl, apiKey, campaignId, plan, notice))) return;
 
 	const targets = countRemainingTargets(plan);
@@ -368,7 +393,8 @@ export async function runAdventureImport(
 		console.warn('Tome Connector: could not write ids back into the vault.', error);
 	}
 
-	reportImport(plan, response, failureCount, campaignName, warnings);
+	const replaced = countReplaced(entityReport, imageReport);
+	reportImport(plan, response, { failures: failureCount, replaced }, campaignName, warnings);
 }
 
 /**
@@ -378,28 +404,35 @@ export async function runAdventureImport(
  */
 export const runAdventureFolderImport = oneAtATime(
 	async (plugin: TomeConnectorPlugin, folder: TFolder): Promise<void> => {
-		const choice = await loadCampaignChoice(plugin);
-		if (choice === null) return;
-
-		const notice = new TomeProgressNotice(`Tome connector: reading "${folder.name}"…`);
-		let plan: AdventurePlan;
+		// Every caller fires this with `void`, so anything thrown would go unseen.
 		try {
-			plan = await buildAdventurePlan(plugin.app, folder, (done, total) => notice.setProgress(done, total));
+			await importAdventureFolder(plugin, folder);
 		} catch (error) {
+			console.error('Tome Connector: adventure import failed', error);
 			new Notice(`Tome connector: ${describeError(error)}`);
-			return;
-		} finally {
-			notice.hide();
 		}
-
-		// Awaited, not fired from the callback: the guard has to hold through the send.
-		const campaignId = await new Promise<string | null>((resolve) => {
-			new AdventureReviewModal(plugin.app, plan, choice, resolve).open();
-		});
-		if (campaignId === null) return;
-
-		void rememberCampaign(plugin, campaignId);
-		await runAdventureImport(plugin, plan, chosenCampaign(choice, campaignId));
 	},
 	() => new Notice('Tome connector: an adventure import is already running.'),
 );
+
+async function importAdventureFolder(plugin: TomeConnectorPlugin, folder: TFolder): Promise<void> {
+	const choice = await loadCampaignChoice(plugin);
+	if (choice === null) return;
+
+	const notice = new TomeProgressNotice(`Tome connector: reading "${folder.name}"…`);
+	let plan: AdventurePlan;
+	try {
+		plan = await buildAdventurePlan(plugin.app, folder, (done, total) => notice.setProgress(done, total));
+	} finally {
+		notice.hide();
+	}
+
+	// Awaited, not fired from the callback: the guard has to hold through the send.
+	const campaignId = await new Promise<string | null>((resolve) => {
+		new AdventureReviewModal(plugin.app, plan, choice, resolve).open();
+	});
+	if (campaignId === null) return;
+
+	void rememberCampaign(plugin, campaignId);
+	await runAdventureImport(plugin, plan, chosenCampaign(choice, campaignId));
+}
