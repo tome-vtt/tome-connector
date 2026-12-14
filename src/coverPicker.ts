@@ -27,20 +27,23 @@ export interface CoverChoice {
  * below the fold are never fetched in the first place, so opening a group of
  * 240 illustrations pays for the handful actually in view.
  *
- * The alt text is empty on purpose: the label beside it already names the
- * image, and a screen reader should not read the same thing twice.
+ * The alt text is empty on purpose: the label beside it (or the name of the
+ * button it sits in) already names the image, and a screen reader should not
+ * read the same thing twice. Returned so a caller can react to a failed load.
  */
-export function renderThumbnail(app: App, row: HTMLElement, path: string): void {
-	const img = row.createEl('img', { cls: 'tome-connector-adventure-thumb' });
+export function renderThumbnail(app: App, parent: HTMLElement, path: string): HTMLImageElement {
+	const img = parent.createEl('img', { cls: 'tome-connector-adventure-thumb' });
 	img.src = app.vault.adapter.getResourcePath(normalizePath(path));
 	img.loading = 'lazy';
+	img.decoding = 'async';
 	img.alt = '';
+	return img;
 }
 
 export function renderShowMore(body: HTMLElement, total: number, shown: number, onClick: () => void): void {
 	if (total <= shown) return;
 	body
-		.createEl('button', { text: `Show ${Math.min(PAGE_SIZE, total - shown)} more` })
+		.createEl('button', { cls: 'tome-connector-show-more', text: `Show ${Math.min(PAGE_SIZE, total - shown)} more` })
 		.addEventListener('click', onClick);
 }
 
