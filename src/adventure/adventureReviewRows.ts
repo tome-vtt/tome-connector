@@ -62,7 +62,8 @@ function countBy<T>(items: T[], to: string, of: (item: T) => string): number {
 	return items.filter((item) => of(item) === to).length;
 }
 
-function noun(count: number, singular: string, plural: string): string | null {
+/** `1 map`, `2 maps`; null for none, so a list can drop it. */
+export function noun(count: number, singular: string, plural: string): string | null {
 	return count > 0 ? `${count} ${count === 1 ? singular : plural}` : null;
 }
 
