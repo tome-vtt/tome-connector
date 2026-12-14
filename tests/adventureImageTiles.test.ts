@@ -38,19 +38,22 @@ class FakeEl {
 
 	constructor(readonly tag: string) {}
 
-	createEl(tag: string, info: ElInfo = {}): FakeEl {
+	createEl(tag: string, info?: ElInfo): FakeEl {
+		return this.add(tag, info);
+	}
+	createDiv(info?: ElInfo): FakeEl {
+		return this.add('div', info);
+	}
+	createSpan(info?: ElInfo): FakeEl {
+		return this.add('span', info);
+	}
+	private add(tag: string, info: ElInfo = {}): FakeEl {
 		const child = new FakeEl(tag);
 		for (const cls of (info.cls ?? '').split(' ').filter(Boolean)) child.classes.add(cls);
 		if (info.text !== undefined) child.text = info.text;
 		Object.assign(child.attrs, info.attr ?? {});
 		this.children.push(child);
 		return child;
-	}
-	createDiv(info?: ElInfo): FakeEl {
-		return this.createEl('div', info);
-	}
-	createSpan(info?: ElInfo): FakeEl {
-		return this.createEl('span', info);
 	}
 	empty(): void {
 		this.children = [];

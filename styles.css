@@ -451,6 +451,7 @@ button.tome-connector-image-pic:active {
 	object-fit: cover;
 	border: 0;
 	border-radius: 0;
+	background: none;
 	transition: opacity 0.15s ease, filter 0.15s ease;
 }
 
