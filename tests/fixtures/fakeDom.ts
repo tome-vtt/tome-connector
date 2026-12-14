@@ -63,8 +63,7 @@ export class FakeEl {
 	}
 	/** Whether this element is still inside `root` (itself included). */
 	isIn(root: FakeEl): boolean {
-		for (let el: FakeEl | null = this; el; el = el.parent) if (el === root) return true;
-		return false;
+		return this === root || (this.parent?.isIn(root) ?? false);
 	}
 	contains(other: FakeEl | null): boolean {
 		return other?.isIn(this) ?? false;
@@ -147,7 +146,7 @@ export class FakeKeymap {
 	press(key: string, init: Partial<FakeKey> = {}): { handled: boolean; prevented: boolean } {
 		const evt: FakeKey = { key, repeat: false, ctrlKey: false, altKey: false, metaKey: false, shiftKey: false, ...init };
 		const held = evt.ctrlKey || evt.altKey || evt.metaKey || evt.shiftKey;
-		for (let scope = this.stack.at(-1); scope; scope = scope.parent) {
+		for (let scope: FakeScope | undefined = this.stack[this.stack.length - 1]; scope; scope = scope.parent) {
 			const handler = scope.handlers.find((h) => h.key === key && (h.modifiers === null || (h.modifiers.length === 0 && !held)));
 			if (handler) return { handled: true, prevented: handler.func(evt) === false };
 		}

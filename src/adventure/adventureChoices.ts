@@ -28,6 +28,8 @@ let choiceGroupCounter = 0;
  * that already applies to the whole group, only an action each pill performs.
  * Clicking one still lands on it looking checked, the same way a row's pill
  * does - it just also means "and everyone in this group now matches it".
+ *
+ * Returns the radio inputs in option order, so a caller can put focus back on one.
  */
 export function renderChoices<TTo extends string>(
 	parent: HTMLElement,
@@ -35,13 +37,13 @@ export function renderChoices<TTo extends string>(
 	current: TTo | null,
 	onChange: (to: TTo) => void,
 	look: ChoiceLook = PILLS,
-): void {
+): HTMLInputElement[] {
 	const attr: Record<string, string> = { role: 'radiogroup' };
 	if (look.label) attr['aria-label'] = look.label;
 	const group = parent.createDiv({ cls: look.group, attr });
 	const name = `tome-adventure-choice-${choiceGroupCounter++}`;
 
-	for (const option of options) {
+	return options.map((option) => {
 		const pill = group.createEl('label', { cls: look.option });
 		const input = pill.createEl('input', { attr: { type: 'radio', name } });
 		input.checked = option.value === current;
@@ -56,5 +58,6 @@ export function renderChoices<TTo extends string>(
 			onChange(option.value);
 		});
 		pill.createSpan({ text: option.label });
-	}
+		return input;
+	});
 }

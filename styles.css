@@ -179,6 +179,19 @@
 .tome-connector-adventure-modal {
 	width: calc(var(--dialog-width, 38vw) * 1.2);
 	max-width: calc(var(--dialog-max-width, 90vw) * 1.2);
+	/*
+	 * The content scrolls, not the dialog, so the large picture view can lie
+	 * over the whole dialog while the grid underneath keeps its scroll position.
+	 */
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+}
+
+.tome-connector-adventure-modal > .modal-content {
+	min-height: 0;
+	overflow-y: auto;
 }
 
 .tome-connector-adventure-group {
@@ -554,7 +567,8 @@ button.tome-connector-image-pic:active {
  * grid never collapses and the GM can still skip it. The browser's
  * broken-image icon is hidden; a plain sentence says what happened.
  */
-.tome-connector-image-pic.is-broken img {
+.tome-connector-image-pic.is-broken img,
+.tome-connector-image-viewer-frame.is-broken img {
 	visibility: hidden;
 }
 
@@ -569,6 +583,168 @@ button.tome-connector-image-pic:active {
 	line-height: 1.3;
 	color: var(--text-muted);
 	background: repeating-linear-gradient(135deg, transparent 0 8px, var(--background-modifier-hover) 8px 16px);
+}
+
+/*
+ * The large view of one picture: inside the same dialog, over its content, so
+ * the grid underneath keeps its scroll position and closing drops the GM back
+ * exactly where they were.
+ */
+.tome-connector-image-viewer {
+	position: absolute;
+	inset: 0;
+	z-index: 2;
+	display: grid;
+	grid-template-rows: auto 1fr auto;
+	background: var(--background-primary);
+	animation: tome-connector-viewer-in 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes tome-connector-viewer-in {
+	from {
+		opacity: 0;
+		transform: scale(0.985);
+	}
+}
+
+.tome-connector-image-viewer-head {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 14px 16px 10px 24px;
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.tome-connector-image-viewer-title {
+	flex: 1;
+	min-width: 0;
+}
+
+.tome-connector-image-viewer-name {
+	font-weight: 600;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+/* The filename carries the whole name, so it wraps rather than overflowing. */
+.tome-connector-image-viewer-file {
+	overflow-wrap: anywhere;
+}
+
+.tome-connector-image-viewer-count {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+	font-variant-numeric: tabular-nums;
+}
+
+.tome-connector-image-viewer-stage {
+	position: relative;
+	min-height: 184px;
+	display: grid;
+	grid-template-columns: auto 1fr auto;
+	align-items: center;
+	gap: 8px;
+	padding: 12px;
+	background: var(--background-secondary);
+}
+
+.tome-connector-image-viewer-frame {
+	position: relative;
+	min-width: 0;
+	height: 100%;
+	display: grid;
+	place-items: center;
+}
+
+/* Fills the stage, scaled up as well as down: telling a map from art is the whole point of this view. */
+.tome-connector-image-viewer-frame img {
+	width: 100%;
+	height: 100%;
+	/* Never shorter than 160px, so a short window still shows a usable picture rather than a sliver. */
+	max-height: max(160px, calc(100vh - 300px));
+	min-height: 0;
+	object-fit: contain;
+}
+
+.tome-connector-image-viewer-foot {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	padding: 12px 24px 16px;
+	border-top: 1px solid var(--background-modifier-border);
+}
+
+.tome-connector-image-viewer-foot .tome-connector-image-seg {
+	width: 240px;
+}
+
+.tome-connector-image-viewer-foot .tome-connector-image-seg span {
+	padding: 5px 0;
+	font-size: var(--font-ui-small);
+}
+
+.tome-connector-image-viewer-hint {
+	margin-left: auto;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-faint);
+	white-space: pre;
+}
+
+.tome-connector-image-viewer-hint kbd {
+	font: inherit;
+	font-size: 11px;
+	padding: 0 4px;
+	margin-right: 3px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 3px;
+}
+
+button.tome-connector-icon-btn {
+	display: grid;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+	padding: 0;
+	background: transparent;
+	box-shadow: none;
+	color: var(--text-muted);
+}
+
+button.tome-connector-icon-btn:hover {
+	color: var(--text-normal);
+	background: var(--background-modifier-hover);
+}
+
+button.tome-connector-icon-btn:focus-visible {
+	outline: 2px solid var(--background-modifier-border-focus);
+	outline-offset: -2px;
+}
+
+button.tome-connector-icon-btn:disabled {
+	opacity: 0.35;
+	cursor: default;
+	background: transparent;
+}
+
+button.tome-connector-icon-btn svg {
+	width: 18px;
+	height: 18px;
+}
+
+.tome-connector-image-viewer-stage button.tome-connector-icon-btn {
+	width: 40px;
+	height: 56px;
+}
+
+/* Read by a screen reader, never seen. */
+.tome-connector-visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
 }
 
 /* Windows high contrast drops backgrounds and shadows: give the checked choice a real outline. */
@@ -593,6 +769,10 @@ button.tome-connector-image-pic:active {
 	button.tome-connector-image-pic {
 		transition: none;
 	}
+
+	.tome-connector-image-viewer {
+		animation: none;
+	}
 }
 
 @media (max-width: 560px) {
@@ -603,5 +783,23 @@ button.tome-connector-image-pic:active {
 
 	.tome-connector-adventure-group-body {
 		padding-left: 4px;
+	}
+
+	/* Too narrow for the side buttons and the hint: the picture takes the width, the control its own line. */
+	.tome-connector-image-viewer-foot {
+		flex-wrap: wrap;
+	}
+
+	.tome-connector-image-viewer-foot .tome-connector-image-seg {
+		width: 100%;
+	}
+
+	.tome-connector-image-viewer-hint,
+	.tome-connector-image-viewer-stage button.tome-connector-icon-btn {
+		display: none;
+	}
+
+	.tome-connector-image-viewer-stage {
+		grid-template-columns: 1fr;
 	}
 }
