@@ -22,7 +22,7 @@ export function describeAdventureImport(counts: AdventureImportCounts): string {
 	].filter((part): part is string => part !== null);
 	const tally = parts.length > 0 ? ` - ${parts.join(', ')}` : '';
 	const replacedNote = counts.replaced > 0 ? ` ${counts.replaced} replaced an existing item of the same name.` : '';
-	const failureNote =
-		counts.failures > 0 ? ` ${counts.failures} item${counts.failures === 1 ? '' : 's'} failed - see the console.` : '';
+	const failed = noun(counts.failures, 'item', 'items');
+	const failureNote = failed ? ` ${failed} failed - see the console.` : '';
 	return `Tome connector: ${sentTo(`"${counts.title}"`, counts.campaignName)}${tally}.${replacedNote}${failureNote}`;
 }

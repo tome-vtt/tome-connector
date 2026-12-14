@@ -300,15 +300,6 @@ function reportAdventureFailures(
 	}
 	return failureCount;
 }
-
-/** How many uploads replaced an existing library item of the same name. */
-function countReplaced(
-	entityReport: BulkReport<PlannedEntity>,
-	imageReport: BulkReport<PlannedImage>,
-): number {
-	return [...entityReport.sent, ...imageReport.sent].filter((outcome) => outcome.replaced).length;
-}
-
 /** The upload passes over the vault: the send module's Obsidian ports and the vault's notes. */
 function passDeps(plugin: TomeConnectorPlugin, warnings: ScanWarning[]): PassDeps {
 	return {
@@ -393,7 +384,7 @@ async function importAdventure(
 		console.warn('Tome Connector: could not write ids back into the vault.', error);
 	}
 
-	const replaced = countReplaced(entityReport, imageReport);
+	const replaced = [...entityReport.sent, ...imageReport.sent].filter((outcome) => outcome.replaced).length;
 	reportImport(plan, response, { failures: failureCount, replaced }, campaignName, warnings);
 }
 

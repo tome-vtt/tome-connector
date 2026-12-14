@@ -134,8 +134,6 @@ async function exportFolder(plugin: TomeConnectorPlugin, folder: TFolder): Promi
 		progress.setProgress(total + 1, totalSteps);
 		await uploadReferencePdf(plugin, pdf, title, campaign.id);
 		progress.setProgress(totalSteps, totalSteps);
-
-		progress.hide();
 		reportSuccess(title, total, built, campaign.name);
 	} finally {
 		// A failure is reported by `runFolderExport`; the bar must not stay behind it.
