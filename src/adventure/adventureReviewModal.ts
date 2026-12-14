@@ -1,7 +1,8 @@
 import { App, Modal } from 'obsidian';
 
 import { renderChoices, type SelectOption } from './adventureChoices';
-import { IMAGE_OPTIONS, renderImageTiles } from './adventureImageTiles';
+import { type Enlarge, IMAGE_OPTIONS, renderImageTiles } from './adventureImageTiles';
+import { openImageViewer } from './adventureImageViewer';
 import { PAGE_SIZE, renderCover, renderShowMore } from '../coverPicker';
 import { ENTITY_LABELS, groupBy, IMAGE_LABELS, setAll, summariseImport } from './adventureReviewRows';
 import type {
@@ -77,6 +78,8 @@ function renderGroup<TTo extends string>(
 export class AdventureReviewModal extends Modal {
 	private confirmed = false;
 	private campaignId: string;
+	/** Closes the large picture view, while it is open. */
+	private closeViewer: (() => void) | null = null;
 
 	constructor(
 		app: App,
@@ -125,7 +128,7 @@ export class AdventureReviewModal extends Modal {
 				IMAGE_OPTIONS,
 				group.key,
 				(to) => setAll<PlannedImage, ImageDestination>(group.items, { to }),
-				(body) => renderImageTiles(this.app, body, group.items),
+				(body) => renderImageTiles(this.app, body, group.items, this.enlarge),
 			);
 		}
 
@@ -155,7 +158,18 @@ export class AdventureReviewModal extends Modal {
 		});
 	}
 
+	/** Opens the large view of one picture over the dialog's content. */
+	private readonly enlarge: Enlarge = (items, index, onClose) => {
+		this.closeViewer = openImageViewer(this, items, index, (last) => {
+			this.closeViewer = null;
+			onClose(last);
+		});
+	};
+
 	override onClose(): void {
+		// Closing the dialog with the large view open must still take its keys away.
+		this.closeViewer?.();
+		this.closeViewer = null;
 		this.contentEl.empty();
 		this.onDone(this.confirmed ? this.campaignId : null);
 	}

@@ -18,15 +18,38 @@ export const IMAGE_OPTIONS: SelectOption<ImageDestination['to']>[] = [
 	{ value: 'skip', label: 'Skip' },
 ];
 
-/** Draws `items` as tiles into `body`, 50 at a time with "Show N more" below. */
-export function renderImageTiles(app: App, body: HTMLElement, items: PlannedImage[], shown = PAGE_SIZE): void {
+/**
+ * Opens the large view of `items[index]`, calling `onClose` with the index of
+ * the last picture it showed once the GM goes back to the grid.
+ */
+export type Enlarge = (items: PlannedImage[], index: number, onClose: (last: number) => void) => void;
+
+/**
+ * Draws `items` as tiles into `body`, 50 at a time with "Show N more" below.
+ * Clicking a picture calls `enlarge`; when that view closes the tiles are
+ * redrawn, to show any destination it changed, and focus goes to the tile of
+ * the last picture it showed.
+ */
+export function renderImageTiles(
+	app: App,
+	body: HTMLElement,
+	items: PlannedImage[],
+	enlarge?: Enlarge,
+	shown = PAGE_SIZE,
+): HTMLButtonElement[] {
 	body.empty();
 	const grid = body.createDiv({ cls: 'tome-connector-image-grid' });
-	for (const image of items.slice(0, shown)) {
+	const pics = items.slice(0, shown).map((image, index) => {
 		const tile = grid.createDiv({ cls: 'tome-connector-image-tile' });
 		tile.toggleClass('is-skipped', image.chosen.to === 'skip');
-		// Clicking the picture does nothing yet: the enlarged view is the strand's next ticket.
-		renderPicture(app, tile, image);
+		const pic = renderPicture(app, tile, image);
+		pic.addEventListener('click', () =>
+			enlarge?.(items, index, (last) => {
+				// The view steps through the whole group, so draw far enough to hold the picture it ended on.
+				const reach = Math.max(shown, Math.ceil((last + 1) / PAGE_SIZE) * PAGE_SIZE);
+				renderImageTiles(app, body, items, enlarge, reach)[last]?.focus();
+			}),
+		);
 		tile.createDiv({
 			cls: 'tome-connector-image-label',
 			text: image.label,
@@ -38,8 +61,10 @@ export function renderImageTiles(app: App, body: HTMLElement, items: PlannedImag
 			image.chosen = { to };
 			tile.toggleClass('is-skipped', to === 'skip');
 		}, look);
-	}
-	renderShowMore(body, items.length, shown, () => renderImageTiles(app, body, items, shown + PAGE_SIZE));
+		return pic;
+	});
+	renderShowMore(body, items.length, shown, () => renderImageTiles(app, body, items, enlarge, shown + PAGE_SIZE));
+	return pics;
 }
 
 /**
@@ -47,7 +72,7 @@ export function renderImageTiles(app: App, body: HTMLElement, items: PlannedImag
  * destination. A file that will not load keeps the tile's box and says so in
  * words, rather than showing the browser's broken-image icon.
  */
-function renderPicture(app: App, tile: HTMLElement, image: PlannedImage): void {
+function renderPicture(app: App, tile: HTMLElement, image: PlannedImage): HTMLButtonElement {
 	// The button's name hides the badge inside it from a screen reader, so the name carries it too.
 	const name = `Enlarge ${image.label}${image.playerPath ? ', has a player version' : ''}`;
 	const pic = tile.createEl('button', {
@@ -66,4 +91,5 @@ function renderPicture(app: App, tile: HTMLElement, image: PlannedImage): void {
 	if (image.playerPath) {
 		setIcon(pic.createSpan({ cls: 'tome-connector-image-badge', attr: { title: 'Has a player version' } }), 'users');
 	}
+	return pic;
 }

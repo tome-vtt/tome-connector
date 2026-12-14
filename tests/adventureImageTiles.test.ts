@@ -2,101 +2,20 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { App } from 'obsidian';
 import type { PlannedImage } from '../src/adventure/adventurePlan';
+import { FakeEl } from './fixtures/fakeDom';
 
 /**
  * The adventure review dialog's picture tiles: one tile per image, each with
  * its own Map / Prop / Skip control, a greyed look when skipped, and a
  * "Picture not found" state when the vault file will not load.
  *
- * There is no DOM in these tests, so `FakeEl` stands in for the handful of
- * Obsidian element helpers the tiles use, and records listeners so a test can
- * fire the same `change` or `error` the browser would.
+ * There is no DOM in these tests, so `FakeEl` (`fixtures/fakeDom.ts`) stands
+ * in for the handful of Obsidian element helpers the tiles use, and records
+ * listeners so a test can fire the same `change` or `error` the browser would.
  */
 
-vi.mock('obsidian', () => ({
-	normalizePath: (path: string) => path,
-	setIcon: (el: FakeEl, icon: string) => el.createEl('svg', { attr: { 'data-icon': icon } }),
-	Modal: class {
-		contentEl = new FakeEl('div');
-		modalEl = new FakeEl('div');
-		constructor(readonly app: unknown) {}
-	},
-}));
+vi.mock('obsidian', async () => (await import('./fixtures/fakeDom')).fakeObsidian);
 vi.mock('../src/tomeCampaigns', () => ({ renderCampaignSelector: () => undefined }));
-
-interface ElInfo {
-	cls?: string;
-	text?: string;
-	attr?: Record<string, string>;
-}
-
-class FakeEl {
-	children: FakeEl[] = [];
-	classes = new Set<string>();
-	attrs: Record<string, string> = {};
-	text = '';
-	checked = false;
-	src = '';
-	loading = '';
-	decoding = '';
-	alt = '';
-	private listeners = new Map<string, (() => void)[]>();
-
-	constructor(readonly tag: string) {}
-
-	createEl(tag: string, info?: ElInfo): FakeEl {
-		return this.add(tag, info);
-	}
-	createDiv(info?: ElInfo): FakeEl {
-		return this.add('div', info);
-	}
-	createSpan(info?: ElInfo): FakeEl {
-		return this.add('span', info);
-	}
-	private add(tag: string, info: ElInfo = {}): FakeEl {
-		const child = new FakeEl(tag);
-		for (const cls of (info.cls ?? '').split(' ').filter(Boolean)) child.classes.add(cls);
-		if (info.text !== undefined) child.text = info.text;
-		Object.assign(child.attrs, info.attr ?? {});
-		this.children.push(child);
-		return child;
-	}
-	empty(): void {
-		this.children = [];
-	}
-	addClass(cls: string): void {
-		this.classes.add(cls);
-	}
-	toggleClass(cls: string, on: boolean): void {
-		if (on) this.classes.add(cls);
-		else this.classes.delete(cls);
-	}
-	hasClass(cls: string): boolean {
-		return this.classes.has(cls);
-	}
-	addEventListener(type: string, listener: () => void, options?: { once?: boolean }): void {
-		const wrapped = options?.once
-			? () => {
-					this.listeners.set(type, (this.listeners.get(type) ?? []).filter((l) => l !== wrapped));
-					listener();
-				}
-			: listener;
-		this.listeners.set(type, [...(this.listeners.get(type) ?? []), wrapped]);
-	}
-	fire(type: string): void {
-		for (const listener of this.listeners.get(type) ?? []) listener();
-	}
-	/** Every descendant, depth first. */
-	all(): FakeEl[] {
-		return this.children.flatMap((child) => [child, ...child.all()]);
-	}
-	find(cls: string): FakeEl[] {
-		return this.all().filter((el) => el.hasClass(cls));
-	}
-	allText(): string {
-		return [this.text, ...this.children.map((child) => child.allText())].join(' ');
-	}
-}
 
 const { renderImageTiles } = await import('../src/adventure/adventureImageTiles');
 const { AdventureReviewModal } = await import('../src/adventure/adventureReviewModal');
