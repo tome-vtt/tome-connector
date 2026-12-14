@@ -49,6 +49,9 @@ export class FakeEl {
 		this.children.push(child);
 		return child;
 	}
+	setAttribute(name: string, value: string): void {
+		this.attrs[name] = value;
+	}
 	setText(text: string): void {
 		this.text = text;
 	}

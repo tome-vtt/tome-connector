@@ -20,7 +20,7 @@ const shown = {
 	fields: new Map<string, Field>(),
 	toggles: new Map<string, Toggle>(),
 	buttons: new Map<string, () => void>(),
-	/** Clickable rows, such as the cover picker's pictures, by their label. */
+	/** Picture buttons, such as the cover picker's tiles, by their accessible name. */
 	options: new Map<string, () => void>(),
 };
 const notices: string[] = [];
@@ -28,25 +28,22 @@ let opened: () => void = () => undefined;
 
 vi.mock('obsidian', () => {
 	const element = (): Record<string, unknown> => {
-		/** The text of the last span inside, which names a picture button such as a cover option. */
-		let label: string | undefined;
 		const el: Record<string, unknown> = {
-			label: () => label,
 			empty: () => undefined,
+			remove: () => undefined,
+			addClass: () => undefined,
+			setAttribute: () => undefined,
 			// Only a button is clickable here: a clickable div could not be reached by keyboard.
 			addEventListener: () => undefined,
 			createDiv: () => element(),
-			createEl: (tag: string, info?: { text?: string }) => {
+			createEl: (tag: string, info?: { text?: string; attr?: Record<string, string> }) => {
 				if (info?.text !== undefined) shown.texts.push(info.text);
-				if (tag === 'span') label = info?.text;
 				const child = element();
 				child.addEventListener = (_type: string, listener: () => void) => {
 					if (tag !== 'button') return;
 					if (info?.text !== undefined) shown.buttons.set(info.text, listener);
-					else {
-						const name = (child.label as () => string | undefined)();
-						if (name !== undefined) shown.options.set(name, listener);
-					}
+					// A picture button is named by its aria-label, as a screen reader names it.
+					else if (info?.attr?.['aria-label'] !== undefined) shown.options.set(info.attr['aria-label'], listener);
 				};
 				return child;
 			},
@@ -541,7 +538,7 @@ describe("A book's cover", () => {
 		await openImport(bookScope);
 
 		shown.buttons.get('Change...')?.();
-		shown.options.get('Adventurers at dawn')?.();
+		shown.options.get('Use Adventurers at dawn as the cover')?.();
 		expect(shown.texts.slice(shown.texts.lastIndexOf('Cover image'))).toEqual([
 			'Cover image',
 			'Adventurers at dawn',
