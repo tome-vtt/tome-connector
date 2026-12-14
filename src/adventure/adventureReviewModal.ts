@@ -1,5 +1,6 @@
 import { App, Modal } from 'obsidian';
 
+import { renderChoices, type SelectOption } from './adventureChoices';
 import { IMAGE_OPTIONS, renderImageTiles } from './adventureImageTiles';
 import { PAGE_SIZE, renderCover, renderShowMore } from '../coverPicker';
 import { ENTITY_LABELS, groupBy, IMAGE_LABELS, setAll, summariseImport } from './adventureReviewRows';
@@ -26,11 +27,6 @@ import { renderCampaignSelector, type CampaignChoice } from '../tomeCampaigns';
  * is a question about the picture and its filename rarely answers it.
  */
 
-interface SelectOption<TTo extends string> {
-	value: TTo;
-	label: string;
-}
-
 /**
  * Short labels, not "Send as NPC" - the group header already names the
  * category ("31 creatures"), so the pill only has to name the destination.
@@ -44,47 +40,6 @@ const ENTITY_OPTIONS: SelectOption<EntityDestination['to']>[] = [
 	{ value: 'EquipmentItem', label: 'Equipment' },
 	{ value: 'skip', label: 'Skip' },
 ];
-
-/** Unique per call, so two rows' (or a group header's) radio inputs never group with each other. */
-let choiceGroupCounter = 0;
-
-/**
- * A strip of radio pills - every option named and visible, one click away.
- * Used both for a row's own destination and for a group header's set-all
- * control, so the two look identical and a set-all button says what it does
- * without a tooltip or opening the group to watch a row change.
- *
- * `current` is `null` for a set-all control: there is no single destination
- * that already applies to the whole group, only an action each pill performs.
- * Clicking one still lands on it looking checked, the same way a row's pill
- * does - it just also means "and everyone in this group now matches it".
- */
-function renderChoices<TTo extends string>(
-	parent: HTMLElement,
-	options: SelectOption<TTo>[],
-	current: TTo | null,
-	onChange: (to: TTo) => void,
-): void {
-	const group = parent.createDiv({ cls: 'tome-connector-adventure-choices' });
-	const name = `tome-adventure-choice-${choiceGroupCounter++}`;
-
-	for (const option of options) {
-		const pill = group.createEl('label', { cls: 'tome-connector-adventure-choice' });
-		const input = pill.createEl('input', { attr: { type: 'radio', name } });
-		input.checked = option.value === current;
-		pill.toggleClass('is-checked', input.checked);
-		// Checking a radio unchecks its group sibling without an event on the
-		// loser, so the class is cleared across the whole group here rather
-		// than each pill tending its own.
-		input.addEventListener('change', () => {
-			for (const sibling of Array.from(group.children)) {
-				sibling.toggleClass('is-checked', sibling === pill);
-			}
-			onChange(option.value);
-		});
-		pill.createSpan({ text: option.label });
-	}
-}
 
 function renderGroup<TTo extends string>(
 	parent: HTMLElement,

@@ -68,8 +68,14 @@ class FakeEl {
 	hasClass(cls: string): boolean {
 		return this.classes.has(cls);
 	}
-	addEventListener(type: string, listener: () => void): void {
-		this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
+	addEventListener(type: string, listener: () => void, options?: { once?: boolean }): void {
+		const wrapped = options?.once
+			? () => {
+					this.listeners.set(type, (this.listeners.get(type) ?? []).filter((l) => l !== wrapped));
+					listener();
+				}
+			: listener;
+		this.listeners.set(type, [...(this.listeners.get(type) ?? []), wrapped]);
 	}
 	fire(type: string): void {
 		for (const listener of this.listeners.get(type) ?? []) listener();
@@ -137,6 +143,7 @@ describe('adventure review picture tiles', () => {
 		const label = crypt!.find('tome-connector-image-label')[0]!;
 		expect(label.text).toBe('Crypt');
 		expect(label.attrs.dir).toBe('auto');
+		expect(label.attrs.title).toBe('Crypt\nAdventure/maps/Crypt.webp');
 		const pic = crypt!.find('tome-connector-image-pic')[0]!;
 		expect(pic.tag).toBe('button');
 		expect(pic.attrs['aria-label']).toBe('Enlarge Crypt');
@@ -209,6 +216,28 @@ describe('adventure review picture tiles', () => {
 		const badge = withPlayer!.find('tome-connector-image-badge')[0];
 		expect(badge?.attrs.title).toBe('Has a player version');
 		expect(without!.find('tome-connector-image-badge')).toHaveLength(0);
+		// The button's own name hides the badge from a screen reader, so the name says it instead.
+		expect(withPlayer!.find('tome-connector-image-pic')[0]?.attrs['aria-label']).toBe(
+			'Enlarge Crypt, has a player version',
+		);
+		expect(without!.find('tome-connector-image-pic')[0]?.attrs['aria-label']).toBe('Enlarge Barracks');
+	});
+
+	it("gives each tile's control its own radio group, so choosing on one tile never unchecks another", () => {
+		const [crypt, barracks] = render([image('Crypt', 'Map'), image('Barracks', 'Map')]);
+		const nameOf = (tile: FakeEl) => radio(choice(tile, 'Map')).attrs.name;
+		expect(nameOf(crypt!)).toBeTruthy();
+		expect(nameOf(crypt!)).not.toBe(nameOf(barracks!));
+		expect(radio(choice(crypt!, 'Skip')).attrs.name).toBe(nameOf(crypt!));
+	});
+
+	it('says "Picture not found" once, however many times loading fails', () => {
+		const [tile] = render([image('Lost handout', 'Prop')]);
+		const pic = tile!.find('tome-connector-image-pic')[0]!;
+		const img = pic.children.find((child) => child.tag === 'img')!;
+		img.fire('error');
+		img.fire('error');
+		expect(pic.find('tome-connector-image-broken')).toHaveLength(1);
 	});
 
 	it('shows 50 tiles at a time, and the next 50 on "Show N more"', () => {
