@@ -121,7 +121,9 @@ Example JSON encounter:
 
 On creation, Tome Connector writes the returned ID back into encounter, NPC,
 map, and prop source blocks, as `id` - except a Leaflet block, whose `id` is
-Leaflet's own map name, where it goes under `tome_id` instead. Only an ID Tome
+Leaflet's own map name, where it goes under `tome_id` instead. This holds for a
+block's own button, a note's menu and a folder, tag or vault sync alike; a creature
+defined in a note's frontmatter gets `tome_id` there. Only an ID Tome
 issued (a GUID) is sent back on a later send. Player-character IDs are stored in the note's
 frontmatter: `tome_id` for a character sent to a campaign, and `tome_vault_id`
 for one sent to **My Characters**. They are separate properties because a note
