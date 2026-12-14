@@ -1,11 +1,11 @@
-import { normalizePath } from 'obsidian';
+import { normalizePath, setIcon } from 'obsidian';
 import type { App } from 'obsidian';
 
 import type { PlannedImage } from './adventure/adventurePlan';
 
 /**
  * The "Cover image" row shared by the adventure review dialog and the content source
- * import dialog, and the thumbnail and "Show more" pieces both dialogs draw lists with.
+ * import dialog, and the picture tile, thumbnail and "Show more" pieces both dialogs draw lists with.
  */
 
 /** Rows shown at once in a long list, before "Show N more". */
@@ -27,20 +27,23 @@ export interface CoverChoice {
  * below the fold are never fetched in the first place, so opening a group of
  * 240 illustrations pays for the handful actually in view.
  *
- * The alt text is empty on purpose: the label beside it already names the
- * image, and a screen reader should not read the same thing twice.
+ * The alt text is empty on purpose: the label beside it (or the name of the
+ * button it sits in) already names the image, and a screen reader should not
+ * read the same thing twice. Returned so a caller can react to a failed load.
  */
-export function renderThumbnail(app: App, row: HTMLElement, path: string): void {
-	const img = row.createEl('img', { cls: 'tome-connector-adventure-thumb' });
+export function renderThumbnail(app: App, parent: HTMLElement, path: string): HTMLImageElement {
+	const img = parent.createEl('img', { cls: 'tome-connector-adventure-thumb' });
 	img.src = app.vault.adapter.getResourcePath(normalizePath(path));
 	img.loading = 'lazy';
+	img.decoding = 'async';
 	img.alt = '';
+	return img;
 }
 
 export function renderShowMore(body: HTMLElement, total: number, shown: number, onClick: () => void): void {
 	if (total <= shown) return;
 	body
-		.createEl('button', { text: `Show ${Math.min(PAGE_SIZE, total - shown)} more` })
+		.createEl('button', { cls: 'tome-connector-show-more', text: `Show ${Math.min(PAGE_SIZE, total - shown)} more` })
 		.addEventListener('click', onClick);
 }
 
@@ -63,22 +66,13 @@ export function renderCover(app: App, section: HTMLElement, choice: CoverChoice)
 	if (choice.images.length === 0) return;
 
 	const change = section.createEl('button', { text: 'Change...' });
-	change.addEventListener('click', () => renderCoverPicker(app, section, choice));
-}
-
-/** Adds every image below the row, one click each, beside "No cover". */
-function renderCoverPicker(app: App, section: HTMLElement, choice: CoverChoice): void {
-	const picker = section.createDiv({ cls: 'tome-connector-adventure-cover-picker' });
-
-	const none = picker.createEl('button', { text: 'No cover' });
-	none.addEventListener('click', () => {
-		choice.coverKey = null;
-		renderCover(app, section, choice);
+	change.addEventListener('click', () => {
+		change.remove();
+		renderCoverOptions(app, section, choice, section.createDiv());
 	});
-
-	renderCoverOptions(app, section, choice, picker.createDiv());
 }
 
+/** Draws the picker below the row, in place of "Change...": a "No cover" tile, then one tile per image. */
 function renderCoverOptions(
 	app: App,
 	section: HTMLElement,
@@ -87,17 +81,71 @@ function renderCoverOptions(
 	shown = PAGE_SIZE,
 ): void {
 	body.empty();
+	const grid = body.createDiv({ cls: 'tome-connector-image-grid is-cover-picker' });
+	const pick = (key: string | null) => {
+		choice.coverKey = key;
+		renderCover(app, section, choice);
+	};
+
+	const noneTile = grid.createDiv({ cls: 'tome-connector-image-tile' });
+	const none = noneTile.createEl('button', {
+		cls: 'tome-connector-image-pic tome-connector-image-none',
+		text: 'No cover',
+		attr: { type: 'button' },
+	});
+	none.addEventListener('click', () => pick(null));
+	// An empty name line, so the "No cover" box lines up with the pictures beside it.
+	noneTile.createDiv({ cls: 'tome-connector-image-label', text: '\u00a0' });
+	markCurrent(noneTile, none, choice.coverKey === null);
+
 	for (const image of choice.images.slice(0, shown)) {
-		// A button, not a div, so the keyboard reaches it and Enter or Space picks it.
-		const option = body.createEl('button', { cls: 'tome-connector-adventure-cover-option' });
-		renderThumbnail(app, option, image.dmPath);
-		option.createSpan({ text: image.label });
-		option.addEventListener('click', () => {
-			choice.coverKey = image.key;
-			renderCover(app, section, choice);
-		});
+		const { tile, pic } = renderPictureTile(app, grid, image, `Use ${image.label} as the cover`);
+		pic.addEventListener('click', () => pick(image.key));
+		markCurrent(tile, pic, image.key === choice.coverKey);
 	}
 	renderShowMore(body, choice.images.length, shown, () =>
 		renderCoverOptions(app, section, choice, body, shown + PAGE_SIZE),
 	);
+}
+
+function markCurrent(tile: HTMLElement, pic: HTMLButtonElement, current: boolean): void {
+	if (!current) return;
+	tile.addClass('is-current');
+	pic.setAttribute('aria-current', 'true');
+}
+
+/**
+ * A picture tile: the picture as its own button, then its name. The image
+ * grid adds its Map / Prop / Skip control below; the cover picker does not.
+ * A file that will not load keeps the tile's box and says so in words,
+ * rather than showing the browser's broken-image icon.
+ */
+export function renderPictureTile(
+	app: App,
+	grid: HTMLElement,
+	image: PlannedImage,
+	action: string,
+): { tile: HTMLElement; pic: HTMLButtonElement } {
+	const tile = grid.createDiv({ cls: 'tome-connector-image-tile' });
+	const title = `${image.label}\n${image.dmPath}`;
+	// The button's name hides the badge inside it from a screen reader, so the name carries it too.
+	const name = `${action}${image.playerPath ? ', has a player version' : ''}`;
+	const pic = tile.createEl('button', {
+		cls: 'tome-connector-image-pic',
+		attr: { type: 'button', 'aria-label': name, title },
+	});
+	const img = renderThumbnail(app, pic, image.dmPath);
+	img.addEventListener(
+		'error',
+		() => {
+			pic.addClass('is-broken');
+			pic.createSpan({ cls: 'tome-connector-image-broken', text: 'Picture not found' });
+		},
+		{ once: true },
+	);
+	if (image.playerPath) {
+		setIcon(pic.createSpan({ cls: 'tome-connector-image-badge', attr: { title: 'Has a player version' } }), 'users');
+	}
+	tile.createDiv({ cls: 'tome-connector-image-label', text: image.label, attr: { title, dir: 'auto' } });
+	return { tile, pic };
 }

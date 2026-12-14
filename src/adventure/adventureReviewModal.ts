@@ -1,7 +1,9 @@
 import { App, Modal } from 'obsidian';
 
-import { basename } from './adventurePaths';
-import { PAGE_SIZE, renderCover, renderShowMore, renderThumbnail } from '../coverPicker';
+import { renderChoices, type SelectOption } from './adventureChoices';
+import { type Enlarge, IMAGE_OPTIONS, renderImageTiles } from './adventureImageTiles';
+import { openImageViewer } from './adventureImageViewer';
+import { PAGE_SIZE, renderCover, renderShowMore } from '../coverPicker';
 import { ENTITY_LABELS, groupBy, IMAGE_LABELS, setAll, summariseImport } from './adventureReviewRows';
 import type {
 	AdventurePlan,
@@ -21,16 +23,10 @@ import { renderCampaignSelector, type CampaignChoice } from '../tomeCampaigns';
  * handful of group headers, each `N creatures -> Send as NPCs` with a
  * set-all control beside it, and most runs never need to expand one at all.
  *
- * Image rows carry a thumbnail, because deciding whether a picture is a
- * battle map or a piece of scene art is a question about the picture and its
- * filename rarely answers it. See {@link renderThumbnail} for why that costs
- * nothing until a row is actually on screen.
+ * Image groups expand into a grid of picture tiles (`adventureImageTiles.ts`),
+ * because deciding whether a picture is a battle map or a piece of scene art
+ * is a question about the picture and its filename rarely answers it.
  */
-
-interface SelectOption<TTo extends string> {
-	value: TTo;
-	label: string;
-}
 
 /**
  * Short labels, not "Send as NPC" - the group header already names the
@@ -45,53 +41,6 @@ const ENTITY_OPTIONS: SelectOption<EntityDestination['to']>[] = [
 	{ value: 'EquipmentItem', label: 'Equipment' },
 	{ value: 'skip', label: 'Skip' },
 ];
-
-const IMAGE_OPTIONS: SelectOption<ImageDestination['to']>[] = [
-	{ value: 'Map', label: 'Map' },
-	{ value: 'Prop', label: 'Prop' },
-	{ value: 'skip', label: 'Skip' },
-];
-
-/** Unique per call, so two rows' (or a group header's) radio inputs never group with each other. */
-let choiceGroupCounter = 0;
-
-/**
- * A strip of radio pills - every option named and visible, one click away.
- * Used both for a row's own destination and for a group header's set-all
- * control, so the two look identical and a set-all button says what it does
- * without a tooltip or opening the group to watch a row change.
- *
- * `current` is `null` for a set-all control: there is no single destination
- * that already applies to the whole group, only an action each pill performs.
- * Clicking one still lands on it looking checked, the same way a row's pill
- * does - it just also means "and everyone in this group now matches it".
- */
-function renderChoices<TTo extends string>(
-	parent: HTMLElement,
-	options: SelectOption<TTo>[],
-	current: TTo | null,
-	onChange: (to: TTo) => void,
-): void {
-	const group = parent.createDiv({ cls: 'tome-connector-adventure-choices' });
-	const name = `tome-adventure-choice-${choiceGroupCounter++}`;
-
-	for (const option of options) {
-		const pill = group.createEl('label', { cls: 'tome-connector-adventure-choice' });
-		const input = pill.createEl('input', { attr: { type: 'radio', name } });
-		input.checked = option.value === current;
-		pill.toggleClass('is-checked', input.checked);
-		// Checking a radio unchecks its group sibling without an event on the
-		// loser, so the class is cleared across the whole group here rather
-		// than each pill tending its own.
-		input.addEventListener('change', () => {
-			for (const sibling of Array.from(group.children)) {
-				sibling.toggleClass('is-checked', sibling === pill);
-			}
-			onChange(option.value);
-		});
-		pill.createSpan({ text: option.label });
-	}
-}
 
 function renderGroup<TTo extends string>(
 	parent: HTMLElement,
@@ -129,6 +78,8 @@ function renderGroup<TTo extends string>(
 export class AdventureReviewModal extends Modal {
 	private confirmed = false;
 	private campaignId: string;
+	/** Closes the large picture view, while it is open. */
+	private closeViewer: (() => void) | null = null;
 
 	constructor(
 		app: App,
@@ -177,7 +128,7 @@ export class AdventureReviewModal extends Modal {
 				IMAGE_OPTIONS,
 				group.key,
 				(to) => setAll<PlannedImage, ImageDestination>(group.items, { to }),
-				(body) => this.renderImageRows(body, group.items),
+				(body) => renderImageTiles(this.app, body, group.items, this.enlarge),
 			);
 		}
 
@@ -196,28 +147,6 @@ export class AdventureReviewModal extends Modal {
 		renderShowMore(body, items.length, shown, () => this.renderEntityRows(body, items, shown + PAGE_SIZE));
 	}
 
-	private renderImageRows(body: HTMLElement, items: PlannedImage[], shown = PAGE_SIZE): void {
-		body.empty();
-		for (const item of items.slice(0, shown)) {
-			const row = body.createDiv({ cls: 'tome-connector-adventure-row' });
-			renderThumbnail(this.app, row, item.dmPath);
-
-			const text = row.createDiv({ cls: 'tome-connector-adventure-label' });
-			text.createDiv({ text: item.label });
-			// The filename is what distinguishes two images whose alt text is the
-			// same word, which in a gallery of room maps is most of them.
-			text.createDiv({ cls: 'tome-connector-adventure-sub', text: basename(item.dmPath) });
-			if (item.playerPath) {
-				text.createDiv({ cls: 'tome-connector-adventure-sub', text: 'has a player version' });
-			}
-
-			renderChoices(row, IMAGE_OPTIONS, item.chosen.to, (to) => {
-				item.chosen = { to };
-			});
-		}
-		renderShowMore(body, items.length, shown, () => this.renderImageRows(body, items, shown + PAGE_SIZE));
-	}
-
 	private renderButtons(parent: HTMLElement): void {
 		const buttons = parent.createDiv({ cls: 'tome-connector-sync-buttons' });
 		buttons.createEl('button', { text: 'Cancel' }).addEventListener('click', () => this.close());
@@ -229,7 +158,18 @@ export class AdventureReviewModal extends Modal {
 		});
 	}
 
+	/** Opens the large view of one picture over the dialog's content. */
+	private readonly enlarge: Enlarge = (items, index, onClose) => {
+		this.closeViewer = openImageViewer(this, items, index, (last) => {
+			this.closeViewer = null;
+			onClose(last);
+		});
+	};
+
 	override onClose(): void {
+		// Closing the dialog with the large view open must still take its keys away.
+		this.closeViewer?.();
+		this.closeViewer = null;
 		this.contentEl.empty();
 		this.onDone(this.confirmed ? this.campaignId : null);
 	}
