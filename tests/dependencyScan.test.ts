@@ -78,6 +78,17 @@ describe('dependency scan', () => {
 		expect(findingsLines(result.out)[0]).toContain('"package-lock.json npm/minimist@1.2.5 GHSA-xvch-5gv4-984h"');
 	});
 
+	it('lists a finding once when two installed paths share a version', () => {
+		const report = vulnerableReport();
+		report.vulnerabilities.minimist.nodes.push('node_modules/mkdirp/node_modules/minimist');
+		const nested = { packages: { ...lock.packages, 'node_modules/mkdirp/node_modules/minimist': { version: '1.2.5' } } };
+		const [line] = findingsLines(scanResult({ status: 1, stdout: JSON.stringify(report), lock: nested }).out);
+		const found = JSON.parse(line!.slice(FINDINGS.length)) as string[];
+		expect(found.filter((f) => f.startsWith('package-lock.json npm/minimist@'))).toEqual([
+			'package-lock.json npm/minimist@1.2.5 GHSA-xvch-5gv4-984h',
+		]);
+	});
+
 	it('fails with no findings line when npm audit reports an error', () => {
 		const result = run(1, { message: 'request to the registry failed, reason: connect ECONNREFUSED', error: { summary: '', detail: '' } });
 		expect(result.code).toBe(1);
@@ -108,6 +119,9 @@ describe('dependency scan', () => {
 			['no total', (r) => { delete (r as { metadata?: unknown }).metadata; }],
 			['another report version', (r) => { r.auditReportVersion = 1; }],
 			['an advisory with no GHSA id', (r) => { r.vulnerabilities.lodash.via[0]!.url = 'https://npmjs.com/advisories/1'; }],
+			['an advisory URL that does not end in its GHSA id', (r) => {
+				r.vulnerabilities.lodash.via[0]!.url = 'https://github.com/advisories/GHSA-35jh-r3h4-6jhm/withdrawn';
+			}],
 			['an advisory naming another package', (r) => { r.vulnerabilities.lodash.via[0]!.name = 'minimist'; }],
 			['a vulnerable package with no advisory', (r) => { r.vulnerabilities.minimist.via = []; }],
 			['a dependency path to a package not listed', (r) => { r.vulnerabilities.mkdirp.via = ['left-pad']; }],
