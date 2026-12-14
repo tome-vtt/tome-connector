@@ -578,6 +578,12 @@ button.tome-connector-image-pic:active {
 		outline-offset: -2px;
 	}
 
+	/* The checked outline above would otherwise hide which choice has focus. */
+	.tome-connector-image-seg input:focus-visible + span {
+		outline: 2px solid CanvasText;
+		outline-offset: -4px;
+	}
+
 	.tome-connector-image-tile.is-skipped .tome-connector-image-label {
 		text-decoration: line-through;
 	}
