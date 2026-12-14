@@ -6,7 +6,7 @@ export interface ScanInput {
 	/** npm audit's `--json` output. */
 	stdout: string;
 	/** package-lock.json, parsed. */
-	lock: { packages?: Record<string, { version?: string }> };
+	lock: { packages?: Record<string, { version?: string; [field: string]: unknown }> };
 }
 
 /** Lines for stdout and stderr, and the exit code. */

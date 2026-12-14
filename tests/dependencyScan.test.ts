@@ -65,8 +65,9 @@ describe('dependency scan', () => {
 
 	it('prints the findings line last, so it is one physical line Spider can match', () => {
 		const { out } = run(1, vulnerableReport());
-		expect(out.at(-1)?.startsWith(FINDINGS)).toBe(true);
-		expect(out.at(-1)).not.toContain('\n');
+		const last = out[out.length - 1] ?? '';
+		expect(last.startsWith(FINDINGS)).toBe(true);
+		expect(last).not.toContain('\n');
 	});
 
 	it('lists a package once per installed version', () => {
