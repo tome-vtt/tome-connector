@@ -153,6 +153,7 @@ describe('adventure review picture tiles', () => {
 		expect(label.attrs.title).toBe('Crypt\nAdventure/maps/Crypt.webp');
 		const pic = crypt!.find('tome-connector-image-pic')[0]!;
 		expect(pic.tag).toBe('button');
+		expect(pic.attrs.type).toBe('button');
 		expect(pic.attrs['aria-label']).toBe('Enlarge Crypt');
 		expect(pic.attrs.title).toBe('Crypt\nAdventure/maps/Crypt.webp');
 		const img = pic.children.find((child) => child.tag === 'img')!;

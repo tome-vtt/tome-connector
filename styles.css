@@ -286,7 +286,7 @@
 	white-space: nowrap;
 }
 
-/* `is-checked` is kept in step with the radio by adventureReviewModal.ts -
+/* `is-checked` is kept in step with the radio by adventureChoices.ts -
    Obsidian's plugin validation rejects the `:has(input:checked)` this used
    to be, for its selector-invalidation cost. */
 .tome-connector-adventure-choice.is-checked {
@@ -437,6 +437,12 @@ button.tome-connector-image-pic {
 
 button.tome-connector-image-pic:hover {
 	border-color: var(--background-modifier-border-focus);
+}
+
+/* Obsidian's focus ring is a box-shadow, cleared above; an outline also survives high-contrast mode. */
+button.tome-connector-image-pic:focus-visible {
+	outline: 2px solid var(--background-modifier-border-focus);
+	outline-offset: 2px;
 }
 
 button.tome-connector-image-pic:active {
