@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Sendable } from '../src/recognizers/noteScan';
 import type { NoteSource } from '../src/scopeReader';
 import { runBulkSend, THROTTLE_MS } from '../src/bulkSend';
-import { sendToTome, type Destination, type SendPorts } from '../src/sendModule';
+import { sendScannedToTome, type Destination, type SendPorts } from '../src/sendModule';
 import { scanScope } from '../src/vaultSyncSteps';
 import { inMemorySendPorts } from './fixtures/inMemorySendPorts';
 
@@ -21,11 +21,16 @@ function vault(notes: Record<string, { tags?: string[]; content: string }>): Not
 	};
 }
 
-const notes = vault({
+const NOTES = {
 	'Bestiary/Goblin.md': { tags: ['#tome'], content: statblock(GOBLIN) },
 	'Bestiary/Orc.md': { content: statblock({ ...GOBLIN, name: 'Orc' }) },
 	'Session 1.md': { content: 'Nothing to send here.' },
-});
+};
+const notes = vault(NOTES);
+
+/** Ports over a fresh copy of the same notes, so a send can write its id back into them. */
+const portsOverNotes = (status?: number) =>
+	inMemorySendPorts({ status, notes: structuredClone(NOTES) });
 
 const labels = (found: { sendables: Sendable[] }) => found.sendables.map((sendable) => sendable.label);
 
@@ -144,7 +149,7 @@ function sendSendables(options: {
 	return runBulkSend<Sendable>({
 		items: sendables.map((sendable) => ({ label: sendable.label, path: sendable.path, value: sendable })),
 		throttleMs: THROTTLE_MS,
-		send: (item) => sendToTome(ports, item.value, destination),
+		send: (item) => sendScannedToTome(ports, item.value, destination),
 		...rest,
 	});
 }
@@ -154,7 +159,7 @@ describe('sendSendables', () => {
 	const scan = async () => (await scanScope(notes, { kind: 'vault' }, JSON.parse)).sendables;
 
 	it('sends each through the ports and reports progress per item', async () => {
-		const { ports, sent } = inMemorySendPorts();
+		const { ports, sent } = portsOverNotes();
 		const progress: [number, number, string][] = [];
 
 		const report = await sendSendables({
@@ -172,7 +177,7 @@ describe('sendSendables', () => {
 	});
 
 	it('ends after the current item when stopped', async () => {
-		const { ports, sent } = inMemorySendPorts();
+		const { ports, sent } = portsOverNotes();
 		let done = 0;
 
 		const report = await sendSendables({
@@ -190,7 +195,7 @@ describe('sendSendables', () => {
 	});
 
 	it('reports a refusal without retrying it', async () => {
-		const { ports, sent } = inMemorySendPorts({ status: 400 });
+		const { ports, sent } = portsOverNotes(400);
 
 		const report = await sendSendables({ sendables: await scan(), ports, destination: DESTINATION, sleep });
 
@@ -200,7 +205,7 @@ describe('sendSendables', () => {
 	});
 
 	it('reports an item that cannot be turned into a request as unresolvable, and carries on', async () => {
-		const { ports } = inMemorySendPorts();
+		const { ports } = portsOverNotes();
 		const sendables: Sendable[] = [
 			{ kind: 'creature', path: 'A.md', label: 'Gnoll', block: { monster: 'Gnoll' } },
 			...(await scan()),

@@ -35,8 +35,8 @@ vi.mock('../src/tomeCampaigns', () => ({
 }));
 vi.mock('../src/obsidianSendPorts', () => ({ obsidianSendPorts: () => ({}) }));
 vi.mock('../src/tomeConnectorSettings', () => ({ getApiKey: () => '' }));
-const sendToTome = vi.hoisted(() => vi.fn());
-vi.mock('../src/sendModule', () => ({ sendToTome }));
+const sendScannedToTome = vi.hoisted(() => vi.fn());
+vi.mock('../src/sendModule', () => ({ sendScannedToTome }));
 
 const vault: NoteSource = {
 	paths: () => ['Bestiary/gone.md'],
@@ -61,7 +61,7 @@ describe('a vault sync that fails before it sends', () => {
 		expect(notices).toEqual([
 			'Tome connector: "Bestiary/gone.md" no longer exists in the vault.',
 		]);
-		expect(sendToTome).not.toHaveBeenCalled();
+		expect(sendScannedToTome).not.toHaveBeenCalled();
 		expect(logged).toHaveBeenCalledOnce();
 		logged.mockRestore();
 	});

@@ -103,8 +103,8 @@ including a magic item, equipment or spell in a vault sync, which used to go wit
 art. Nothing is sent in its place, and a vault sync lists it as unresolvable.
 
 A magic item, equipment or spell replaces the campaign's item of the same name, an SRD one
-included. The send's notice says so, and a vault sync's results count the replaced items,
-for example "12 sent to Test 2, 3 replaced an existing item of the same name".
+included. The send's notice says so, and a vault sync's results and an adventure import's
+notice count the replaced items, for example "12 sent to Test 2, 3 replaced an existing item of the same name".
 
 Example JSON encounter:
 
@@ -121,7 +121,9 @@ Example JSON encounter:
 
 On creation, Tome Connector writes the returned ID back into encounter, NPC,
 map, and prop source blocks, as `id` - except a Leaflet block, whose `id` is
-Leaflet's own map name, where it goes under `tome_id` instead. Only an ID Tome
+Leaflet's own map name, where it goes under `tome_id` instead. This holds for a
+block's own button, a note's menu and a folder, tag or vault sync alike; a creature
+defined in a note's frontmatter gets `tome_id` there. Only an ID Tome
 issued (a GUID) is sent back on a later send. Player-character IDs are stored in the note's
 frontmatter: `tome_id` for a character sent to a campaign, and `tome_vault_id`
 for one sent to **My Characters**. They are separate properties because a note
