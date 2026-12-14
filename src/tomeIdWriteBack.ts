@@ -3,8 +3,8 @@
  * note's fenced block, and reads it again on the next send so a re-send updates
  * the row rather than duplicating it.
  *
- * Pure and `obsidian`-free; the block button frame (`blockSendButton.ts`) locates the block and the send module calls
- * this.
+ * Pure and `obsidian`-free; the block button frame (`blockSendButton.ts`), or for a note scan's send the
+ * send module, locates the block, and the send module calls this.
  */
 
 /** The fenced blocks that carry a "Send to Tome" button. */

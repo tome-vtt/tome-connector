@@ -6,7 +6,7 @@ import { describeReport, runBulkSend, THROTTLE_MS, type BulkReport } from './bul
 import { oneAtATime } from './oneAtATime';
 import { summarise, type ScanWarning, type Sendable, type SendableKind } from './recognizers/noteScan';
 import { obsidianSendPorts } from './obsidianSendPorts';
-import { sendToTome } from './sendModule';
+import { sendScannedToTome } from './sendModule';
 import { describeScope, type SyncScope } from './scopeReader';
 import {
 	chosenCampaign,
@@ -302,7 +302,7 @@ async function send(
 			throttleMs: THROTTLE_MS,
 			isCancelled: () => progress.isCancelled(),
 			onProgress: (done, _total, latest) => progress.update(done, latest.item.label),
-			send: (item) => sendToTome(ports, item.value, destination),
+			send: (item) => sendScannedToTome(ports, item.value, destination),
 		});
 
 		progress.close();

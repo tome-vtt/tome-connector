@@ -19,7 +19,9 @@ import { equipmentItemBody, magicItemBody, spellBody } from './libraryItemBody';
 import { PLAYER_CHARACTER_PROPERTIES, playerCharacterBody, type PlayerCharacterBody } from './playerCharacterBody';
 import { unwrapWikilink, type MapReference } from './recognizers/map';
 import { noteName } from './recognizers/note';
-import { creatureLabel, type SendableKind, type SendableParse } from './recognizers/noteScan';
+import { BLOCK_KINDS } from './blockKinds';
+import { extractFencedBlocks, type FencedBlock } from './recognizers/markdownBlocks';
+import { creatureLabel, type Sendable, type SendableKind, type SendableParse } from './recognizers/noteScan';
 import { mapToNpcPayload, type NpcPayload } from './recognizers/statblockCreature';
 import { TOME_ROUTES, type TomeRoute } from './routes';
 import { embedImages, type TomeImageKind } from './tomeImageDownscale';
@@ -241,8 +243,8 @@ export interface BlockLines {
 /** The block a send came from, so its id can be written back into it. */
 export interface SourceBlock {
 	kind: TomeBlockKind;
-	/** Called after the send returns, so an edit made during the send cannot shift the id; null when the block is gone. */
-	lines(): BlockLines | null;
+	/** Called after the send returns, with the note's text then, so an edit made during the send cannot shift the id; null when the block is gone. */
+	lines(content: string): BlockLines | null;
 }
 
 /** The failure every id write-back reports: the thing is in Tome by now, so say so, or a retry looks like the fix. */
@@ -271,11 +273,47 @@ export async function sendBlockToTome(
 	const { id } = result;
 	await writeIdBack(sendable.path, () =>
 		ports.editNote(sendable.path, (content) => {
-			const lines = block.lines();
+			const lines = block.lines(content);
 			return lines ? writeTomeIdIntoNote(content, lines.lineStart, lines.lineEnd, block.kind, id) : content;
 		}),
 	);
 	return result;
+}
+
+/**
+ * Sends one sendable a note scan found - the note menu's send and every folder, tag or vault
+ * sync - and, on success, writes Tome's id back as a block button does, so a re-send of the
+ * note, renamed or not, updates its row rather than adding a second. A fence gets it in the
+ * block ({@link sendBlockToTome}); a frontmatter creature as `tome_id`. A library item's body
+ * carries no id, so it gets none. Throws when the send landed but the id could not be written.
+ */
+export async function sendScannedToTome(
+	ports: SendPorts,
+	sendable: Sendable,
+	destination: Destination,
+): Promise<SendResult> {
+	const { fence, path } = sendable;
+	const kind = BLOCK_KINDS.find((row) => row.language === fence?.language)?.writeBack;
+	if (fence && kind) {
+		return sendBlockToTome(ports, sendable, destination, { kind, lines: (content) => fenceLines(content, fence) });
+	}
+	const result = await sendToTome(ports, sendable, destination);
+	if (sendable.kind !== 'creature' || !result.ok || result.id === null) return result;
+	await writeIdBack(path, () => ports.setFrontmatter(path, 'tome_id', result.id as string));
+	return result;
+}
+
+/**
+ * Where the scanned fence sits in the note's text now: the first fence in its language whose
+ * text is unchanged, or null when it was edited or removed since the scan. A write-back
+ * changes only its own block, so the next block of the same note is still found. A fence
+ * nobody closed is null too: there is no closing line to write the id before.
+ */
+function fenceLines(content: string, scanned: Pick<FencedBlock, 'language' | 'source'>): BlockLines | null {
+	const fence = extractFencedBlocks(content).find(
+		(candidate) => candidate.language === scanned.language && candidate.source === scanned.source,
+	);
+	return fence && fence.endLine !== null ? { lineStart: fence.startLine, lineEnd: fence.endLine } : null;
 }
 
 /**

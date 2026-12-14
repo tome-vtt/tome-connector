@@ -225,7 +225,7 @@ describe('sending a code block', () => {
 		expect(notes[PATH]?.content).toBe(TEXT);
 	});
 
-	it('sends from the vault sync write no id', async () => {
+	it('a bare send writes no id', async () => {
 		const { ports, notes } = inMemorySendPorts({ notes: { [PATH]: { content: TEXT } } });
 
 		await send(ports, sendable, DESTINATION);
