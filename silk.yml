@@ -36,7 +36,7 @@ prepare:
 cleanup:
   locks: [tests, merge]
 
-# lint.yml's own steps. Like lint.yml, skipped for a change only to docs/ or root Markdown files.
+# tests: lint.yml's own steps. Like lint.yml, skipped for a change only to docs/ or root Markdown files.
 gate:
   - name: tests
     paths: ["**", "!docs/**", "!*.md"]
@@ -44,6 +44,12 @@ gate:
       - npm run build
       - npm test
       - npm run lint
+  # Gate only (lint.yml has no dependency scan). Its findings line lets through findings the base
+  # already has (Spider pipeline-config § 3.15c), so the scan stays this entry's last command.
+  - name: dependencies
+    paths: [package-lock.json, package.json, scripts/dependency-scan.mjs]
+    run:
+      - node scripts/dependency-scan.mjs
 
 testLock:
   commands:
