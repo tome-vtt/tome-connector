@@ -49,6 +49,8 @@ export type Sendable = SendableParse & {
 	path: string;
 	/** What the preview lists it as. */
 	label: string;
+	/** The fence it was read from, so the send can write Tome's id back into it; absent for a whole-note parse. */
+	fence?: { language: string; source: string };
 };
 
 export type SendableKind = Sendable['kind'];
@@ -151,7 +153,7 @@ export function findSendables(note: Note, parseYaml: YamlParser, warn: Warn = ()
 		}
 
 		const sendable = sendableFromBlock(block.language, record, note, warn);
-		if (sendable) found.push(sendable);
+		if (sendable) found.push({ ...sendable, fence: { language: block.language, source: block.source } });
 	}
 
 	const fromFrontmatter = creatureFromFrontmatter(note, sawStatblockFence, warn);
