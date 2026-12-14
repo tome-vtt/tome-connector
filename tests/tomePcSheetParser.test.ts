@@ -370,6 +370,18 @@ describe('parsePcSheet - spell attack rows', () => {
 		expect(rows(note.replace(/^> .*$/m, ''))[1]).toEqual(['Sacred Flame', '+2']);
 		expect(rows(note.replace('## Ability Scores', '## Scores'))[1]).toEqual(['Sacred Flame', '+2']);
 	});
+
+	it('keeps the note\'s bonus when the note has no proficiency bonus', () => {
+		const note = cleric('Cleric 5');
+		const noProficiencyColumn = note
+			.replace(' Proficiency Bonus |', '')
+			.replace('|:---:|:---:|:---:|:---:|:---:|\n| 38', '|:---:|:---:|:---:|:---:|\n| 38')
+			.replace(' +0 | +3 |', ' +0 |');
+		expect(noProficiencyColumn).not.toContain('Proficiency');
+		expect(noProficiencyColumn).toContain('| 38 / 38 | 18 | 30 ft | +0 |\n');
+		expect(rows(noProficiencyColumn)[1]).toEqual(['Sacred Flame', '+2']);
+		expect(rows(note.replace('## Core Stats', '## Stats'))[1]).toEqual(['Sacred Flame', '+2']);
+	});
 });
 
 describe('parsePcSheet - a weak caster\'s spell attack', () => {
@@ -396,5 +408,30 @@ describe('parsePcSheet - a weak caster\'s spell attack', () => {
 | ✨ Eldritch Blast | +2 | — | 120 ft | Evocation |
 `;
 		expect(parsePcSheet(note).attacks.map((attack) => attack.attackBonus)).toEqual(['-1']);
+	});
+
+	it('sends a bonus of exactly zero as +0', () => {
+		// Charisma 6 is -2, plus proficiency +2 makes 0.
+		const note = `> **Warlock 1** • Human • Level 1
+
+## Core Stats
+
+| HP | AC | Speed | Initiative | Proficiency Bonus |
+|:---:|:---:|:---:|:---:|:---:|
+| 9 / 9 | 11 | 30 ft | +1 | +2 |
+
+## Ability Scores
+
+| STR | DEX | CON | INT | WIS | CHA |
+|:---:|:---:|:---:|:---:|:---:|:---:|
+| 10 (+0) | 12 (+1) | 14 (+2) | 10 (+0) | 10 (+0) | 6 (-2) |
+
+## Actions & Attacks
+
+| Name | ATK Bonus | Damage | Range | Notes |
+| :--- | :---: | :--- | :---: | :--- |
+| ✨ Eldritch Blast | +2 | — | 120 ft | Evocation |
+`;
+		expect(parsePcSheet(note).attacks.map((attack) => attack.attackBonus)).toEqual(['+0']);
 	});
 });
