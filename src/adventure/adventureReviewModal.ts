@@ -1,7 +1,7 @@
 import { App, Modal } from 'obsidian';
 
-import { basename } from './adventurePaths';
-import { PAGE_SIZE, renderCover, renderShowMore, renderThumbnail } from '../coverPicker';
+import { IMAGE_OPTIONS, renderImageTiles } from './adventureImageTiles';
+import { PAGE_SIZE, renderCover, renderShowMore } from '../coverPicker';
 import { ENTITY_LABELS, groupBy, IMAGE_LABELS, setAll, summariseImport } from './adventureReviewRows';
 import type {
 	AdventurePlan,
@@ -21,10 +21,9 @@ import { renderCampaignSelector, type CampaignChoice } from '../tomeCampaigns';
  * handful of group headers, each `N creatures -> Send as NPCs` with a
  * set-all control beside it, and most runs never need to expand one at all.
  *
- * Image rows carry a thumbnail, because deciding whether a picture is a
- * battle map or a piece of scene art is a question about the picture and its
- * filename rarely answers it. See {@link renderThumbnail} for why that costs
- * nothing until a row is actually on screen.
+ * Image groups expand into a grid of picture tiles (`adventureImageTiles.ts`),
+ * because deciding whether a picture is a battle map or a piece of scene art
+ * is a question about the picture and its filename rarely answers it.
  */
 
 interface SelectOption<TTo extends string> {
@@ -43,12 +42,6 @@ const ENTITY_OPTIONS: SelectOption<EntityDestination['to']>[] = [
 	{ value: 'NonPlayerCharacter', label: 'NPC' },
 	{ value: 'MagicItem', label: 'Magic item' },
 	{ value: 'EquipmentItem', label: 'Equipment' },
-	{ value: 'skip', label: 'Skip' },
-];
-
-const IMAGE_OPTIONS: SelectOption<ImageDestination['to']>[] = [
-	{ value: 'Map', label: 'Map' },
-	{ value: 'Prop', label: 'Prop' },
 	{ value: 'skip', label: 'Skip' },
 ];
 
@@ -177,7 +170,7 @@ export class AdventureReviewModal extends Modal {
 				IMAGE_OPTIONS,
 				group.key,
 				(to) => setAll<PlannedImage, ImageDestination>(group.items, { to }),
-				(body) => this.renderImageRows(body, group.items),
+				(body) => renderImageTiles(this.app, body, group.items),
 			);
 		}
 
@@ -194,28 +187,6 @@ export class AdventureReviewModal extends Modal {
 			});
 		}
 		renderShowMore(body, items.length, shown, () => this.renderEntityRows(body, items, shown + PAGE_SIZE));
-	}
-
-	private renderImageRows(body: HTMLElement, items: PlannedImage[], shown = PAGE_SIZE): void {
-		body.empty();
-		for (const item of items.slice(0, shown)) {
-			const row = body.createDiv({ cls: 'tome-connector-adventure-row' });
-			renderThumbnail(this.app, row, item.dmPath);
-
-			const text = row.createDiv({ cls: 'tome-connector-adventure-label' });
-			text.createDiv({ text: item.label });
-			// The filename is what distinguishes two images whose alt text is the
-			// same word, which in a gallery of room maps is most of them.
-			text.createDiv({ cls: 'tome-connector-adventure-sub', text: basename(item.dmPath) });
-			if (item.playerPath) {
-				text.createDiv({ cls: 'tome-connector-adventure-sub', text: 'has a player version' });
-			}
-
-			renderChoices(row, IMAGE_OPTIONS, item.chosen.to, (to) => {
-				item.chosen = { to };
-			});
-		}
-		renderShowMore(body, items.length, shown, () => this.renderImageRows(body, items, shown + PAGE_SIZE));
 	}
 
 	private renderButtons(parent: HTMLElement): void {

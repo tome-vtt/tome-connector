@@ -30,17 +30,19 @@ export interface CoverChoice {
  * The alt text is empty on purpose: the label beside it already names the
  * image, and a screen reader should not read the same thing twice.
  */
-export function renderThumbnail(app: App, row: HTMLElement, path: string): void {
+export function renderThumbnail(app: App, row: HTMLElement, path: string): HTMLImageElement {
 	const img = row.createEl('img', { cls: 'tome-connector-adventure-thumb' });
 	img.src = app.vault.adapter.getResourcePath(normalizePath(path));
 	img.loading = 'lazy';
+	img.decoding = 'async';
 	img.alt = '';
+	return img;
 }
 
 export function renderShowMore(body: HTMLElement, total: number, shown: number, onClick: () => void): void {
 	if (total <= shown) return;
 	body
-		.createEl('button', { text: `Show ${Math.min(PAGE_SIZE, total - shown)} more` })
+		.createEl('button', { cls: 'tome-connector-show-more', text: `Show ${Math.min(PAGE_SIZE, total - shown)} more` })
 		.addEventListener('click', onClick);
 }
 

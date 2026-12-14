@@ -185,6 +185,12 @@
 	margin-bottom: 4px;
 }
 
+/* A rule between section types (creatures, maps, props, skipped), so a long grid ends visibly before the next group. */
+.tome-connector-adventure-group + .tome-connector-adventure-group {
+	border-top: 1px solid var(--background-modifier-border);
+	padding-top: 4px;
+}
+
 .tome-connector-adventure-group > summary {
 	display: flex;
 	flex-wrap: wrap;
@@ -234,11 +240,11 @@
  * which is also why the rows page 50 at a time rather than all at once.
  */
 .tome-connector-adventure-group-body {
-	padding-left: 22px;
+	padding: 4px 0 12px 22px;
 }
 
 /*
- * A column, not a row: the name (or thumbnail-plus-name) gets its own line,
+ * A column, not a row: the name gets its own line,
  * with the destination pills on the line below it rather than competing for
  * width beside it - which is what a fourth pill (equipment) made too tight
  * to share a line with a long creature name in the first place.
@@ -392,4 +398,197 @@ button.tome-connector-adventure-cover-option:focus-visible {
 .tome-connector-adventure-cover-option span {
 	font-size: var(--font-ui-smaller);
 	overflow-wrap: anywhere;
+}
+
+/*
+ * An expanded image group: a grid of picture tiles, not one picture per line.
+ * `auto-fill` with a floor keeps a group of three at three normal tiles on the
+ * left rather than stretching them into three giant ones.
+ */
+.tome-connector-image-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+	gap: 14px 12px;
+}
+
+.tome-connector-image-tile {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	min-width: 0;
+}
+
+/* The picture is its own button: clicking it enlarges, it never changes the destination. */
+button.tome-connector-image-pic {
+	position: relative;
+	display: block;
+	width: 100%;
+	height: auto;
+	aspect-ratio: 3 / 2;
+	padding: 0;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 6px;
+	background: var(--background-secondary);
+	overflow: hidden;
+	box-shadow: none;
+	cursor: zoom-in;
+	transition: border-color 0.12s ease, transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+button.tome-connector-image-pic:hover {
+	border-color: var(--background-modifier-border-focus);
+}
+
+button.tome-connector-image-pic:active {
+	transform: scale(0.98);
+}
+
+/* Undoes the row thumbnail's fixed size and frame: the button is the frame here. */
+.tome-connector-image-pic img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	border: 0;
+	border-radius: 0;
+	transition: opacity 0.15s ease, filter 0.15s ease;
+}
+
+/* A small mark on the picture, not a third line of text under it. */
+.tome-connector-image-badge {
+	position: absolute;
+	top: 5px;
+	right: 5px;
+	display: grid;
+	place-items: center;
+	width: 20px;
+	height: 20px;
+	border-radius: 50%;
+	color: #fff;
+	background: rgba(0, 0, 0, 0.62);
+}
+
+.tome-connector-image-badge svg {
+	width: 12px;
+	height: 12px;
+}
+
+.tome-connector-image-label {
+	font-size: var(--font-ui-small);
+	line-height: 1.3;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+/* Skip reads at a glance: the picture fades, the name stays legible. */
+.tome-connector-image-tile.is-skipped img {
+	opacity: 0.35;
+	filter: grayscale(1);
+}
+
+.tome-connector-image-tile.is-skipped .tome-connector-image-label {
+	color: var(--text-muted);
+}
+
+/* One joined control rather than three loose pills, so it fits under a 140px tile. Same checked look as the pills. */
+.tome-connector-image-seg {
+	display: flex;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 4px;
+	overflow: hidden;
+}
+
+.tome-connector-image-seg label {
+	flex: 1;
+	position: relative;
+	cursor: pointer;
+	font-size: var(--font-ui-smaller);
+	text-align: center;
+	color: var(--text-muted);
+}
+
+.tome-connector-image-seg label + label {
+	border-left: 1px solid var(--background-modifier-border);
+}
+
+.tome-connector-image-seg input {
+	position: absolute;
+	opacity: 0;
+	pointer-events: none;
+}
+
+.tome-connector-image-seg span {
+	display: block;
+	padding: 3px 0;
+}
+
+.tome-connector-image-seg label:hover span {
+	background: var(--background-modifier-hover);
+}
+
+.tome-connector-image-seg label.is-checked span {
+	color: var(--text-normal);
+	background: var(--background-modifier-hover);
+	box-shadow: inset 0 0 0 1px var(--interactive-accent);
+}
+
+.tome-connector-image-seg input:focus-visible + span {
+	outline: 2px solid var(--background-modifier-border-focus);
+	outline-offset: -2px;
+}
+
+.tome-connector-show-more {
+	margin-top: 12px;
+}
+
+/*
+ * A picture that will not load keeps its box, its name and its controls: the
+ * grid never collapses and the GM can still skip it. The browser's
+ * broken-image icon is hidden; a plain sentence says what happened.
+ */
+.tome-connector-image-pic.is-broken img {
+	visibility: hidden;
+}
+
+.tome-connector-image-broken {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	padding: 8px;
+	text-align: center;
+	font-size: var(--font-ui-smaller);
+	line-height: 1.3;
+	color: var(--text-muted);
+	background: repeating-linear-gradient(135deg, transparent 0 8px, var(--background-modifier-hover) 8px 16px);
+}
+
+/* Windows high contrast drops backgrounds and shadows: give the checked choice a real outline. */
+@media (forced-colors: active) {
+	.tome-connector-image-seg label.is-checked span {
+		outline: 2px solid Highlight;
+		outline-offset: -2px;
+	}
+
+	.tome-connector-image-tile.is-skipped .tome-connector-image-label {
+		text-decoration: line-through;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	button.tome-connector-image-pic {
+		transition: none;
+	}
+}
+
+@media (max-width: 560px) {
+	.tome-connector-image-grid {
+		grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+		gap: 12px 8px;
+	}
+
+	.tome-connector-adventure-group-body {
+		padding-left: 4px;
+	}
 }
