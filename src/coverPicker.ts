@@ -68,15 +68,11 @@ export function renderCover(app: App, section: HTMLElement, choice: CoverChoice)
 	const change = section.createEl('button', { text: 'Change...' });
 	change.addEventListener('click', () => {
 		change.remove();
-		renderCoverPicker(app, section, choice);
+		renderCoverOptions(app, section, choice, section.createDiv());
 	});
 }
 
 /** Draws the picker below the row, in place of "Change...": a "No cover" tile, then one tile per image. */
-function renderCoverPicker(app: App, section: HTMLElement, choice: CoverChoice): void {
-	renderCoverOptions(app, section, choice, section.createDiv());
-}
-
 function renderCoverOptions(
 	app: App,
 	section: HTMLElement,
