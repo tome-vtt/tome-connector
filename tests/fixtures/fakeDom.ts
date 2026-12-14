@@ -131,8 +131,8 @@ export class FakeScope {
 
 /**
  * Obsidian's keymap, reduced to its scope stack: a key goes to the active
- * scope, and to its parents when no handler there matches. `[]` modifiers
- * match only a key pressed with none held, as Obsidian's do.
+ * scope, and to its parents when no handler there matches. A handler's
+ * modifiers must be exactly those held (`[]`: none), as Obsidian's must.
  */
 export class FakeKeymap {
 	stack: FakeScope[] = [];
@@ -145,9 +145,11 @@ export class FakeKeymap {
 	/** Presses `key`; says whether a handler took it and whether it asked for the default to be prevented. */
 	press(key: string, init: Partial<FakeKey> = {}): { handled: boolean; prevented: boolean } {
 		const evt: FakeKey = { key, repeat: false, ctrlKey: false, altKey: false, metaKey: false, shiftKey: false, ...init };
-		const held = evt.ctrlKey || evt.altKey || evt.metaKey || evt.shiftKey;
+		const held = (['Ctrl', 'Alt', 'Meta', 'Shift'] as const).filter((mod) => evt[`${mod.toLowerCase()}Key` as keyof FakeKey]);
+		const matches = (modifiers: string[] | null) =>
+			modifiers === null || (modifiers.length === held.length && held.every((mod) => modifiers.includes(mod)));
 		for (let scope: FakeScope | undefined = this.stack[this.stack.length - 1]; scope; scope = scope.parent) {
-			const handler = scope.handlers.find((h) => h.key === key && (h.modifiers === null || (h.modifiers.length === 0 && !held)));
+			const handler = scope.handlers.find((h) => h.key === key && matches(h.modifiers));
 			if (handler) return { handled: true, prevented: handler.func(evt) === false };
 		}
 		return { handled: false, prevented: false };

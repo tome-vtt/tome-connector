@@ -249,7 +249,7 @@
  * Deliberately no max-height here. Capping the body gives every expanded
  * group its own scrollbar inside the modal's, so a long list is dragged
  * through a window a few rows tall while the dialog itself also scrolls.
- * One scroll region - the modal's - is what makes a 142-row group readable,
+ * One scroll region - the dialog content's - is what makes a 142-row group readable,
  * which is also why the rows page 50 at a time rather than all at once.
  */
 .tome-connector-adventure-group-body {
@@ -622,12 +622,10 @@ button.tome-connector-image-pic:active {
 
 .tome-connector-image-viewer-name {
 	font-weight: 600;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
 }
 
-/* The filename carries the whole name, so it wraps rather than overflowing. */
+/* A long name or filename wraps rather than overflowing: this view is where the whole name is read. */
+.tome-connector-image-viewer-name,
 .tome-connector-image-viewer-file {
 	overflow-wrap: anywhere;
 }
@@ -688,32 +686,23 @@ button.tome-connector-image-pic:active {
 	margin-left: auto;
 	font-size: var(--font-ui-smaller);
 	color: var(--text-faint);
-	white-space: pre;
 }
 
 .tome-connector-image-viewer-hint kbd {
 	font: inherit;
 	font-size: 11px;
 	padding: 0 4px;
-	margin-right: 3px;
 	border: 1px solid var(--background-modifier-border);
 	border-radius: 3px;
 }
 
+/* Obsidian's `clickable-icon` gives the look and hover; this sets the demo's size. */
 button.tome-connector-icon-btn {
 	display: grid;
 	place-items: center;
 	width: 32px;
 	height: 32px;
 	padding: 0;
-	background: transparent;
-	box-shadow: none;
-	color: var(--text-muted);
-}
-
-button.tome-connector-icon-btn:hover {
-	color: var(--text-normal);
-	background: var(--background-modifier-hover);
 }
 
 button.tome-connector-icon-btn:focus-visible {

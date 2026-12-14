@@ -160,7 +160,7 @@ describe('the large picture view', () => {
 		keymap.press('ArrowRight');
 		expect(count()).toBe('2 of 2');
 		// A held arrow keeps stepping, one picture per repeat.
-		keymap.press('ArrowLeft', { repeat: true });
+		expect(keymap.press('ArrowLeft', { repeat: true })).toEqual({ handled: true, prevented: true });
 		expect(count()).toBe('1 of 2');
 	});
 
@@ -187,7 +187,11 @@ describe('the large picture view', () => {
 		expect(items[1]!.chosen).toEqual({ to: 'skip' });
 		expect(seg(view, 'Skip').checked).toBe(true);
 		expect(live.text).toBe('Barracks, 2 of 2, Skip');
-		keymap.press('M');
+		keymap.press('M', { shiftKey: true });
+		expect(items[1]!.chosen).toEqual({ to: 'Map' });
+		keymap.press('S');
+		expect(items[1]!.chosen).toEqual({ to: 'skip' });
+		keymap.press('m');
 		expect(items[1]!.chosen).toEqual({ to: 'Map' });
 		keymap.press('p');
 		expect(items[1]!.chosen).toEqual({ to: 'Prop' });
@@ -273,6 +277,19 @@ describe('the large picture view', () => {
 		img.fire('load');
 		expect(frame.hasClass('is-broken')).toBe(false);
 		expect(frame.find('tome-connector-image-broken')).toHaveLength(0);
+	});
+
+	it('keeps the tiles "Show N more" already drew when it closes', () => {
+		const items = Array.from({ length: 120 }, (_, i) => image(`Room ${i + 1}`, 'Map'));
+		const { contentEl, pics } = openDialog(items);
+		contentEl.all().find((el) => el.text === 'Show 50 more')!.fire('click');
+		expect(pics()).toHaveLength(100);
+
+		pics()[0]!.fire('click');
+		keymap.press('Escape');
+
+		expect(pics()).toHaveLength(100);
+		expect(fakeFocus.active).toBe(pics()[0]);
 	});
 
 	it('steps past the tiles drawn so far, and draws enough on close to focus the last picture shown', () => {

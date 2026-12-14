@@ -1,5 +1,5 @@
 import { normalizePath, Scope, setIcon } from 'obsidian';
-import type { App } from 'obsidian';
+import type { App, Modal, Modifier } from 'obsidian';
 
 import { renderChoices } from './adventureChoices';
 import { IMAGE_OPTIONS } from './adventureImageTiles';
@@ -17,12 +17,9 @@ import type { ImageDestination, PlannedImage } from './adventurePlan';
  */
 
 /** The dialog the view opens inside. */
-export interface ViewerHost {
-	app: App;
-	modalEl: HTMLElement;
-	contentEl: HTMLElement;
-	scope: Scope;
-}
+export type ViewerHost = Pick<Modal, 'app' | 'modalEl' | 'contentEl' | 'scope'>;
+
+const NBSP = String.fromCharCode(0xa0);
 
 const KEY_CHOICES: Record<string, ImageDestination['to']> = { m: 'Map', p: 'Prop', s: 'skip' };
 
@@ -52,7 +49,7 @@ export function openImageViewer(
 		dispose();
 		onClose(index);
 	};
-	const show = (): void => showPicture(host.app, parts, items, index, (to) => setChosen(to));
+	const show = (): void => showPicture(host.app, parts, items, index, setChosen);
 	const step = (by: number): void => {
 		if (index + by < 0 || index + by >= items.length) return;
 		index += by;
@@ -82,30 +79,33 @@ interface ViewerKeys {
 }
 
 /**
- * `[]` modifiers: a Ctrl, Alt or Cmd shortcut matches none of these and falls
- * through. Returning false stops the key's default, so an arrow steps pictures
- * even with focus on a radio button that would otherwise move its own choice.
+ * Registered with no modifiers (or only Shift, for the letters), so a Ctrl,
+ * Alt or Cmd shortcut matches none of these and falls through. Returning false
+ * stops the key's default, so an arrow steps pictures even with focus on a
+ * radio button that would otherwise move its own choice.
  */
 function registerKeys(scope: Scope, keys: ViewerKeys): void {
-	scope.register([], 'Escape', () => {
-		keys.done();
-		return false;
-	});
-	scope.register([], 'ArrowLeft', () => {
-		keys.step(-1);
-		return false;
-	});
-	scope.register([], 'ArrowRight', () => {
-		keys.step(1);
-		return false;
-	});
+	const moves: [string, () => void][] = [
+		['Escape', keys.done],
+		['ArrowLeft', () => keys.step(-1)],
+		['ArrowRight', () => keys.step(1)],
+	];
+	for (const [key, run] of moves) {
+		scope.register([], key, () => {
+			run();
+			return false;
+		});
+	}
 	for (const [key, to] of Object.entries(KEY_CHOICES)) {
+		// Both cases with and without Shift: Caps Lock or Shift still means the same letter.
 		for (const variant of [key, key.toUpperCase()]) {
-			scope.register([], variant, (evt) => {
-				// A held key repeats; setting the same destination over and over only spams the announcement.
-				if (!evt.repeat) keys.setChosen(to);
-				return false;
-			});
+			for (const modifiers of [[], ['Shift']] as Modifier[][]) {
+				scope.register(modifiers, variant, (evt) => {
+					// A held key repeats; setting the same destination over and over only spams the announcement.
+					if (!evt.repeat) keys.setChosen(to);
+					return false;
+				});
+			}
 		}
 	}
 }
@@ -128,7 +128,7 @@ interface ViewerParts {
 
 function iconButton(parent: HTMLElement, label: string, icon: string, title = label): HTMLButtonElement {
 	const button = parent.createEl('button', {
-		cls: 'tome-connector-icon-btn',
+		cls: 'clickable-icon tome-connector-icon-btn',
 		attr: { type: 'button', 'aria-label': label, title },
 	});
 	setIcon(button, icon);
@@ -167,10 +167,14 @@ function renderHint(hint: HTMLElement): void {
 		[['M', 'P', 'S'], 'set'],
 		[['Esc'], 'back'],
 	];
-	for (const [keys, does] of groups) {
-		for (const key of keys) hint.createEl('kbd', { text: key });
-		hint.createSpan({ text: ` ${does} ` });
-	}
+	groups.forEach(([keys, does], group) => {
+		keys.forEach((key, i) => {
+			if (i > 0) hint.createSpan({ text: ' ' });
+			hint.createEl('kbd', { text: key });
+		});
+		// A non-breaking space widens the gap between groups, as the demo spaces them.
+		hint.createSpan({ text: group < groups.length - 1 ? ` ${does}${NBSP} ` : ` ${does}` });
+	});
 }
 
 function showPicture(
@@ -202,8 +206,8 @@ function showPicture(
 	// Redrawing the control, or disabling the button in use, would otherwise drop focus out of the view.
 	if (choiceHadFocus) {
 		radios.find((radio) => radio.checked)?.focus();
-	} else if (focused === parts.prev || focused === parts.next) {
-		if ((focused as HTMLButtonElement).disabled) parts.close.focus();
+	} else if ((focused === parts.prev && parts.prev.disabled) || (focused === parts.next && parts.next.disabled)) {
+		parts.close.focus();
 	}
 }
 
