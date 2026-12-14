@@ -16,7 +16,13 @@ import type { PlannedImage } from '../src/adventure/adventurePlan';
 vi.mock('obsidian', () => ({
 	normalizePath: (path: string) => path,
 	setIcon: (el: FakeEl, icon: string) => el.createEl('svg', { attr: { 'data-icon': icon } }),
+	Modal: class {
+		contentEl = new FakeEl('div');
+		modalEl = new FakeEl('div');
+		constructor(readonly app: unknown) {}
+	},
 }));
+vi.mock('../src/tomeCampaigns', () => ({ renderCampaignSelector: () => undefined }));
 
 interface ElInfo {
 	cls?: string;
@@ -93,6 +99,7 @@ class FakeEl {
 }
 
 const { renderImageTiles } = await import('../src/adventure/adventureImageTiles');
+const { AdventureReviewModal } = await import('../src/adventure/adventureReviewModal');
 
 const app = {
 	vault: { adapter: { getResourcePath: (path: string) => `app://vault/${path}` } },
@@ -238,6 +245,30 @@ describe('adventure review picture tiles', () => {
 		img.fire('error');
 		img.fire('error');
 		expect(pic.find('tome-connector-image-broken')).toHaveLength(1);
+	});
+
+	it("sets every picture in a group from the group header's set-all pill, and redraws the tiles", () => {
+		const items = [image('Crypt', 'Map'), image('Barracks', 'Map')];
+		const plan = { folder: 'Adventure', title: 'The Hollow King', summary: null, chapters: [], entities: [], images: items, coverKey: null };
+		const campaign = { campaigns: [], campaignId: 'c1' };
+		const modal = new AdventureReviewModal(app, plan, campaign, () => undefined);
+		modal.onOpen();
+
+		const content = modal.contentEl as unknown as FakeEl;
+		const group = content.find('tome-connector-adventure-group')[0]!;
+		const setAllSkip = group
+			.find('tome-connector-adventure-group-actions')[0]!
+			.find('tome-connector-adventure-choice')
+			.find((pill) => pill.allText().includes('Skip'))!;
+		radio(setAllSkip).fire('change');
+
+		expect(items.map((item) => item.chosen.to)).toEqual(['skip', 'skip']);
+		const tiles = group.find('tome-connector-image-tile');
+		expect(tiles).toHaveLength(2);
+		for (const tile of tiles) {
+			expect(tile.hasClass('is-skipped')).toBe(true);
+			expect(choice(tile, 'Skip').hasClass('is-checked')).toBe(true);
+		}
 	});
 
 	it('shows 50 tiles at a time, and the next 50 on "Show N more"', () => {
