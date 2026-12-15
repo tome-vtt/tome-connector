@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { App } from 'obsidian';
 import type { PlannedImage } from '../src/adventure/adventurePlan';
-import { FakeEl } from './fixtures/fakeDom';
+import { FakeEl, fakeFocus } from './fixtures/fakeDom';
 
 /**
  * The "Cover image" row both import dialogs share. After "Change..." it shows
@@ -123,6 +123,34 @@ describe('cover picker', () => {
 		expect(choice.coverKey).toBeNull();
 		expect(section.find('tome-connector-image-grid')).toHaveLength(0);
 		expect(section.find('tome-connector-adventure-cover-row')[0]!.allText()).toContain('No cover');
+	});
+
+	it("moves focus to the current cover's tile when the picker opens", () => {
+		const { section } = openPicker([image('Crypt'), image('Lantern')], 'Lantern');
+
+		expect(fakeFocus.active).toBe(section.find('tome-connector-image-tile')[2]!.find('tome-connector-image-pic')[0]);
+	});
+
+	it('moves focus to the "No cover" tile when the picker opens with no cover', () => {
+		const { section } = openPicker([image('Crypt')], null);
+
+		expect(fakeFocus.active).toBe(button(section, 'No cover'));
+	});
+
+	it('moves focus to the redrawn Change... button after picking a picture', () => {
+		const { section } = openPicker([image('Crypt'), image('Lantern')], 'Crypt');
+
+		section.find('tome-connector-image-tile')[2]!.find('tome-connector-image-pic')[0]!.fire('click');
+
+		expect(fakeFocus.active).toBe(button(section, 'Change...'));
+	});
+
+	it('moves focus to the redrawn Change... button after picking "No cover"', () => {
+		const { section } = openPicker([image('Crypt')], 'Crypt');
+
+		button(section, 'No cover').fire('click');
+
+		expect(fakeFocus.active).toBe(button(section, 'Change...'));
 	});
 
 	it('says "Picture not found" on a picture that will not load', () => {

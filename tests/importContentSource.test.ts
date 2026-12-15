@@ -33,6 +33,7 @@ vi.mock('obsidian', () => {
 			remove: () => undefined,
 			addClass: () => undefined,
 			setAttribute: () => undefined,
+			focus: () => undefined,
 			// Only a button is clickable here: a clickable div could not be reached by keyboard.
 			addEventListener: () => undefined,
 			createDiv: () => element(),
