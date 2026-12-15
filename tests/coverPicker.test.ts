@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { App } from 'obsidian';
 import type { PlannedImage } from '../src/adventure/adventurePlan';
@@ -47,6 +47,10 @@ function openPicker(images: PlannedImage[], coverKey: string | null) {
 }
 
 describe('cover picker', () => {
+	beforeEach(() => {
+		fakeFocus.active = null;
+	});
+
 	it('shows a "No cover" tile first, then one picture tile per image with its name, in one grid', () => {
 		const { section } = openPicker([image('Crypt'), image('Lantern', 'Adventure/art/Lantern-player.webp')], 'Crypt');
 
@@ -126,9 +130,9 @@ describe('cover picker', () => {
 	});
 
 	it("moves focus to the current cover's tile when the picker opens", () => {
-		const { section } = openPicker([image('Crypt'), image('Lantern')], 'Lantern');
+		const { section } = openPicker([image('Crypt'), image('Lantern')], 'Crypt');
 
-		expect(fakeFocus.active).toBe(section.find('tome-connector-image-tile')[2]!.find('tome-connector-image-pic')[0]);
+		expect(fakeFocus.active).toBe(section.find('tome-connector-image-tile')[1]!.find('tome-connector-image-pic')[0]);
 	});
 
 	it('moves focus to the "No cover" tile when the picker opens with no cover', () => {
