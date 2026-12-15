@@ -167,6 +167,16 @@ describe('cover picker', () => {
 		expect(pic.find('tome-connector-image-broken')[0]!.text).toBe('Picture not found');
 	});
 
+	it('puts focus on the first newly drawn tile after "Show N more"', () => {
+		const images = Array.from({ length: PAGE_SIZE + 3 }, (_, i) => image(`Art ${i}`));
+		const { section } = openPicker(images, null);
+
+		button(section, 'Show 3 more').fire('click');
+
+		expect(fakeFocus.active?.attrs['aria-label']).toBe(`Use Art ${PAGE_SIZE} as the cover`);
+		expect(fakeFocus.active?.isIn(section)).toBe(true);
+	});
+
 	it('shows 50 pictures, then the rest after "Show N more", keeping one grid', () => {
 		const images = Array.from({ length: PAGE_SIZE + 3 }, (_, i) => image(`Art ${i}`));
 		const { section } = openPicker(images, null);

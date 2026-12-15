@@ -135,16 +135,19 @@ export class AdventureReviewModal extends Modal {
 		this.renderButtons(contentEl);
 	}
 
-	private renderEntityRows(body: HTMLElement, items: PlannedEntity[], shown = PAGE_SIZE): void {
+	/** Returns each row's checked choice (its first when none is), the one Tab lands on in that row. */
+	private renderEntityRows(body: HTMLElement, items: PlannedEntity[], shown = PAGE_SIZE): HTMLInputElement[] {
 		body.empty();
-		for (const item of items.slice(0, shown)) {
+		const choices = items.slice(0, shown).map((item) => {
 			const row = body.createDiv({ cls: 'tome-connector-adventure-row' });
 			row.createSpan({ cls: 'tome-connector-adventure-label', text: item.tomeName });
-			renderChoices(row, ENTITY_OPTIONS, item.chosen.to, (to) => {
+			const inputs = renderChoices(row, ENTITY_OPTIONS, item.chosen.to, (to) => {
 				item.chosen = { to };
 			});
-		}
-		renderShowMore(body, items.length, shown, () => this.renderEntityRows(body, items, shown + PAGE_SIZE));
+			return inputs.find((input) => input.checked) ?? inputs[0]!;
+		});
+		renderShowMore(body, items.length, shown, () => this.renderEntityRows(body, items, shown + PAGE_SIZE)[shown]);
+		return choices;
 	}
 
 	private renderButtons(parent: HTMLElement): void {

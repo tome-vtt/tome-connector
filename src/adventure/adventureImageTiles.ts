@@ -56,6 +56,6 @@ export function renderImageTiles(
 		}, look);
 		return pic;
 	});
-	renderShowMore(body, items.length, shown, () => renderImageTiles(app, body, items, enlarge, shown + PAGE_SIZE));
+	renderShowMore(body, items.length, shown, () => renderImageTiles(app, body, items, enlarge, shown + PAGE_SIZE)[shown]);
 	return pics;
 }
