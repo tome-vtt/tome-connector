@@ -10,9 +10,10 @@ import type { ImageDestination, PlannedImage } from './adventurePlan';
  * battle map from scene art when a tile is too small to say.
  *
  * It sits over the dialog's content rather than opening a second dialog, so
- * the grid underneath keeps its scroll position. While it is open the grid is
- * `inert` (Tab never wanders behind it), and its keys live in a keymap scope
- * pushed above the dialog's own: Escape closes the view, not the dialog, and
+ * the grid underneath keeps its scroll position. While it is open the rest of
+ * the dialog, its own close button included, is `inert` (Tab never wanders
+ * behind it), and its keys live in a keymap scope pushed above the dialog's
+ * own: Escape closes the view, not the dialog, and
  * any key it does not take falls through to the dialog as before.
  */
 
@@ -37,13 +38,17 @@ export function openImageViewer(
 	let index = start;
 	const parts = renderViewer(host.modalEl);
 	const scope = new Scope(host.scope);
-	host.contentEl.inert = true;
+	// The dialog's own close button sits in modalEl beside the content, hidden under the view too.
+	const behind = (Array.from(host.modalEl.children) as HTMLElement[]).filter(
+		(el) => el !== parts.viewer && !el.inert,
+	);
+	for (const el of behind) el.inert = true;
 	host.app.keymap.pushScope(scope);
 
 	const dispose = (): void => {
 		host.app.keymap.popScope(scope);
 		parts.viewer.remove();
-		host.contentEl.inert = false;
+		for (const el of behind) el.inert = false;
 	};
 	const done = (): void => {
 		dispose();

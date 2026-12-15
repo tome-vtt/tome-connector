@@ -166,6 +166,8 @@ export const fakeObsidian = {
 	Scope: FakeScope,
 	Modal: class {
 		modalEl = new FakeEl('div');
+		// Obsidian draws its close button in modalEl, beside the content rather than in it.
+		closeButtonEl = this.modalEl.createDiv({ cls: 'modal-close-button' });
 		contentEl = this.modalEl.createDiv({ cls: 'modal-content' });
 		scope = new FakeScope();
 		constructor(readonly app: { keymap: FakeKeymap }) {
