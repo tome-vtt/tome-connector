@@ -173,6 +173,37 @@ describe('the large picture view', () => {
 		expect(fakeFocus.active).toBe(button(viewer()!, 'Back to all pictures'));
 	});
 
+	it("moves focus to the close button when the focused Previous button reaches the group's start", () => {
+		const { pics, viewer } = openDialog([crypt(), image('Barracks', 'Map')]);
+		pics()[1]!.fire('click');
+		const prev = button(viewer()!, 'Previous picture');
+		prev.focus();
+		prev.fire('click');
+		expect(fakeFocus.active).toBe(button(viewer()!, 'Back to all pictures'));
+	});
+
+	it('disables both Previous and Next on a group of one picture', () => {
+		const { pics, viewer } = openDialog([crypt()]);
+		pics()[0]!.fire('click');
+		expect(button(viewer()!, 'Previous picture').disabled).toBe(true);
+		expect(button(viewer()!, 'Next picture').disabled).toBe(true);
+	});
+
+	it("keeps Tab off the dialog's own close button hidden under it, and gives it back on close", () => {
+		const { modal, modalEl, pics, viewer } = openDialog([crypt(), image('Barracks', 'Map')]);
+		const dialogClose = modalEl.find('modal-close-button')[0]!;
+		pics()[0]!.fire('click');
+		expect(dialogClose.inert).toBe(true);
+		expect(viewer()!.inert).toBe(false);
+
+		keymap.press('Escape');
+		expect(dialogClose.inert).toBe(false);
+
+		pics()[0]!.fire('click');
+		modal.close();
+		expect(dialogClose.inert).toBe(false);
+	});
+
 	it("sets the shown picture's destination from its Map / Prop / Skip control and the M, P and S keys", () => {
 		const items = [crypt(), image('Barracks', 'Map')];
 		const { pics, viewer } = openDialog(items);
