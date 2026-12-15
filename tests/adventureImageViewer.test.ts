@@ -204,6 +204,15 @@ describe('the large picture view', () => {
 		expect(dialogClose.inert).toBe(false);
 	});
 
+	it('leaves a part of the dialog that was already inert still inert when it closes', () => {
+		const { modalEl, pics } = openDialog([crypt()]);
+		const dialogClose = modalEl.find('modal-close-button')[0]!;
+		dialogClose.inert = true;
+		pics()[0]!.fire('click');
+		keymap.press('Escape');
+		expect(dialogClose.inert).toBe(true);
+	});
+
 	it("sets the shown picture's destination from its Map / Prop / Skip control and the M, P and S keys", () => {
 		const items = [crypt(), image('Barracks', 'Map')];
 		const { pics, viewer } = openDialog(items);
