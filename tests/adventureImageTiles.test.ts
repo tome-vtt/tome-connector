@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { App } from 'obsidian';
 import type { PlannedImage } from '../src/adventure/adventurePlan';
-import { FakeEl } from './fixtures/fakeDom';
+import { FakeEl, fakeFocus } from './fixtures/fakeDom';
 
 /**
  * The adventure review dialog's picture tiles: one tile per image, each with
@@ -201,5 +201,40 @@ describe('adventure review picture tiles', () => {
 		more.fire('click');
 		expect(body.find('tome-connector-image-tile')).toHaveLength(100);
 		expect(body.all().some((el) => el.text === 'Show 20 more')).toBe(true);
+	});
+
+	it('puts focus on the first newly drawn tile after "Show N more"', () => {
+		const items = Array.from({ length: 120 }, (_, i) => image(`Room ${i + 1}`, 'Map'));
+		const body = new FakeEl('div');
+		renderImageTiles(app, body as unknown as HTMLElement, items);
+
+		body.all().find((el) => el.text === 'Show 50 more')!.fire('click');
+
+		expect(fakeFocus.active?.attrs['aria-label']).toBe('Enlarge Room 51');
+		expect(fakeFocus.active?.isIn(body)).toBe(true);
+	});
+
+	it('puts focus on the first newly drawn row after "Show N more" in an entity group', () => {
+		const entities = Array.from({ length: 53 }, (_, i) => ({
+			key: `npc-${i + 1}`,
+			label: `NPC ${i + 1}`,
+			tomeName: `NPC ${i + 1}`,
+			occurrences: 1,
+			// Not the first option, so Tab's landing spot (the checked radio) differs from the first radio.
+			suggested: { to: 'MagicItem' },
+			chosen: { to: 'MagicItem' },
+			resolvedId: null,
+		}));
+		const plan = { folder: 'Adventure', title: 'The Hollow King', summary: null, chapters: [], entities, images: [], coverKey: null };
+		const modal = new AdventureReviewModal(app, plan as never, { campaigns: [], campaignId: 'c1' }, () => undefined);
+		modal.onOpen();
+
+		const content = modal.contentEl as unknown as FakeEl;
+		content.all().find((el) => el.text === 'Show 3 more')!.fire('click');
+
+		const rows = content.find('tome-connector-adventure-row');
+		expect(rows).toHaveLength(53);
+		expect(fakeFocus.active?.isIn(rows[50]!)).toBe(true);
+		expect(fakeFocus.active?.checked).toBe(true);
 	});
 });

@@ -40,11 +40,20 @@ export function renderThumbnail(app: App, parent: HTMLElement, path: string): HT
 	return img;
 }
 
-export function renderShowMore(body: HTMLElement, total: number, shown: number, onClick: () => void): void {
+/**
+ * The "Show N more" button. `onClick` redraws `body`, removing the focused button, so it
+ * returns the first newly drawn control and focus goes there rather than back to the page.
+ */
+export function renderShowMore(
+	body: HTMLElement,
+	total: number,
+	shown: number,
+	onClick: () => HTMLElement | undefined,
+): void {
 	if (total <= shown) return;
 	body
 		.createEl('button', { cls: 'tome-connector-show-more', text: `Show ${Math.min(PAGE_SIZE, total - shown)} more` })
-		.addEventListener('click', onClick);
+		.addEventListener('click', () => onClick()?.focus());
 }
 
 /**
@@ -72,14 +81,15 @@ export function renderCover(app: App, section: HTMLElement, choice: CoverChoice)
 	change.addEventListener('click', () => {
 		change.remove();
 		// The focused button is gone, so focus would fall back to the page.
-		renderCoverOptions(app, section, choice, section.createDiv()).focus();
+		renderCoverOptions(app, section, choice, section.createDiv()).current.focus();
 	});
 	return change;
 }
 
 /**
  * Draws the picker below the row, in place of "Change...": a "No cover" tile, then one tile per image.
- * Returns the current cover's button, or "No cover"'s when the current cover's tile is not drawn.
+ * Returns the current cover's button, or "No cover"'s when the current cover's tile is not drawn,
+ * and every picture's button in order.
  */
 function renderCoverOptions(
 	app: App,
@@ -87,7 +97,7 @@ function renderCoverOptions(
 	choice: CoverChoice,
 	body: HTMLElement,
 	shown = PAGE_SIZE,
-): HTMLButtonElement {
+): { current: HTMLButtonElement; pics: HTMLButtonElement[] } {
 	body.empty();
 	const grid = body.createDiv({ cls: 'tome-connector-image-grid is-cover-picker' });
 	const pick = (key: string | null) => {
@@ -107,16 +117,17 @@ function renderCoverOptions(
 	markCurrent(noneTile, none, choice.coverKey === null);
 	let current = none;
 
-	for (const image of choice.images.slice(0, shown)) {
+	const pics = choice.images.slice(0, shown).map((image) => {
 		const { tile, pic } = renderPictureTile(app, grid, image, `Use ${image.label} as the cover`);
 		pic.addEventListener('click', () => pick(image.key));
 		markCurrent(tile, pic, image.key === choice.coverKey);
 		if (image.key === choice.coverKey) current = pic;
-	}
+		return pic;
+	});
 	renderShowMore(body, choice.images.length, shown, () =>
-		renderCoverOptions(app, section, choice, body, shown + PAGE_SIZE),
+		renderCoverOptions(app, section, choice, body, shown + PAGE_SIZE).pics[shown],
 	);
-	return current;
+	return { current, pics };
 }
 
 function markCurrent(tile: HTMLElement, pic: HTMLButtonElement, current: boolean): void {
