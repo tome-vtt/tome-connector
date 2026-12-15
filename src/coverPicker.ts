@@ -47,8 +47,11 @@ export function renderShowMore(body: HTMLElement, total: number, shown: number, 
 		.addEventListener('click', onClick);
 }
 
-/** The cover row: a thumbnail and label, or "No cover" - plus a "Change..." button when there are any images to choose among. */
-export function renderCover(app: App, section: HTMLElement, choice: CoverChoice): void {
+/**
+ * The cover row: a thumbnail and label, or "No cover" - plus a "Change..." button when there are any images to choose among.
+ * Returns that button, so a pick can put focus back on it.
+ */
+export function renderCover(app: App, section: HTMLElement, choice: CoverChoice): HTMLButtonElement | undefined {
 	section.empty();
 	section.createEl('h4', { text: 'Cover image' });
 
@@ -63,28 +66,33 @@ export function renderCover(app: App, section: HTMLElement, choice: CoverChoice)
 
 	// Nothing to change to - a folder with no pictures at all stays uncovered,
 	// and the client shows its own book-icon placeholder for that.
-	if (choice.images.length === 0) return;
+	if (choice.images.length === 0) return undefined;
 
 	const change = section.createEl('button', { text: 'Change...' });
 	change.addEventListener('click', () => {
 		change.remove();
-		renderCoverOptions(app, section, choice, section.createDiv());
+		// The focused button is gone, so focus would fall back to the page.
+		renderCoverOptions(app, section, choice, section.createDiv()).focus();
 	});
+	return change;
 }
 
-/** Draws the picker below the row, in place of "Change...": a "No cover" tile, then one tile per image. */
+/**
+ * Draws the picker below the row, in place of "Change...": a "No cover" tile, then one tile per image.
+ * Returns the current cover's button, or "No cover"'s when the current cover's tile is not drawn.
+ */
 function renderCoverOptions(
 	app: App,
 	section: HTMLElement,
 	choice: CoverChoice,
 	body: HTMLElement,
 	shown = PAGE_SIZE,
-): void {
+): HTMLButtonElement {
 	body.empty();
 	const grid = body.createDiv({ cls: 'tome-connector-image-grid is-cover-picker' });
 	const pick = (key: string | null) => {
 		choice.coverKey = key;
-		renderCover(app, section, choice);
+		renderCover(app, section, choice)?.focus();
 	};
 
 	const noneTile = grid.createDiv({ cls: 'tome-connector-image-tile' });
@@ -97,15 +105,18 @@ function renderCoverOptions(
 	// An empty name line, so the "No cover" box lines up with the pictures beside it.
 	noneTile.createDiv({ cls: 'tome-connector-image-label', text: '\u00a0' });
 	markCurrent(noneTile, none, choice.coverKey === null);
+	let current = none;
 
 	for (const image of choice.images.slice(0, shown)) {
 		const { tile, pic } = renderPictureTile(app, grid, image, `Use ${image.label} as the cover`);
 		pic.addEventListener('click', () => pick(image.key));
 		markCurrent(tile, pic, image.key === choice.coverKey);
+		if (image.key === choice.coverKey) current = pic;
 	}
 	renderShowMore(body, choice.images.length, shown, () =>
 		renderCoverOptions(app, section, choice, body, shown + PAGE_SIZE),
 	);
+	return current;
 }
 
 function markCurrent(tile: HTMLElement, pic: HTMLButtonElement, current: boolean): void {
