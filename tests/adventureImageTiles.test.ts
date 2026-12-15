@@ -220,8 +220,9 @@ describe('adventure review picture tiles', () => {
 			label: `NPC ${i + 1}`,
 			tomeName: `NPC ${i + 1}`,
 			occurrences: 1,
-			suggested: { to: 'NonPlayerCharacter' },
-			chosen: { to: 'NonPlayerCharacter' },
+			// Not the first option, so Tab's landing spot (the checked radio) differs from the first radio.
+			suggested: { to: 'MagicItem' },
+			chosen: { to: 'MagicItem' },
 			resolvedId: null,
 		}));
 		const plan = { folder: 'Adventure', title: 'The Hollow King', summary: null, chapters: [], entities, images: [], coverKey: null };
