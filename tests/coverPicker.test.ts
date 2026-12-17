@@ -1,8 +1,8 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { App } from 'obsidian';
 import type { PlannedImage } from '../src/adventure/adventurePlan';
-import { FakeEl } from './fixtures/fakeDom';
+import { FakeEl, fakeFocus } from './fixtures/fakeDom';
 
 /**
  * The "Cover image" row both import dialogs share. After "Change..." it shows
@@ -47,6 +47,10 @@ function openPicker(images: PlannedImage[], coverKey: string | null) {
 }
 
 describe('cover picker', () => {
+	beforeEach(() => {
+		fakeFocus.active = null;
+	});
+
 	it('shows a "No cover" tile first, then one picture tile per image with its name, in one grid', () => {
 		const { section } = openPicker([image('Crypt'), image('Lantern', 'Adventure/art/Lantern-player.webp')], 'Crypt');
 
@@ -125,6 +129,34 @@ describe('cover picker', () => {
 		expect(section.find('tome-connector-adventure-cover-row')[0]!.allText()).toContain('No cover');
 	});
 
+	it("moves focus to the current cover's tile when the picker opens", () => {
+		const { section } = openPicker([image('Crypt'), image('Lantern')], 'Crypt');
+
+		expect(fakeFocus.active).toBe(section.find('tome-connector-image-tile')[1]!.find('tome-connector-image-pic')[0]);
+	});
+
+	it('moves focus to the "No cover" tile when the picker opens with no cover', () => {
+		const { section } = openPicker([image('Crypt')], null);
+
+		expect(fakeFocus.active).toBe(button(section, 'No cover'));
+	});
+
+	it('moves focus to the redrawn Change... button after picking a picture', () => {
+		const { section } = openPicker([image('Crypt'), image('Lantern')], 'Crypt');
+
+		section.find('tome-connector-image-tile')[2]!.find('tome-connector-image-pic')[0]!.fire('click');
+
+		expect(fakeFocus.active).toBe(button(section, 'Change...'));
+	});
+
+	it('moves focus to the redrawn Change... button after picking "No cover"', () => {
+		const { section } = openPicker([image('Crypt')], 'Crypt');
+
+		button(section, 'No cover').fire('click');
+
+		expect(fakeFocus.active).toBe(button(section, 'Change...'));
+	});
+
 	it('says "Picture not found" on a picture that will not load', () => {
 		const { section } = openPicker([image('Crypt')], null);
 
@@ -133,6 +165,16 @@ describe('cover picker', () => {
 
 		expect(pic.hasClass('is-broken')).toBe(true);
 		expect(pic.find('tome-connector-image-broken')[0]!.text).toBe('Picture not found');
+	});
+
+	it('puts focus on the first newly drawn tile after "Show N more"', () => {
+		const images = Array.from({ length: PAGE_SIZE + 3 }, (_, i) => image(`Art ${i}`));
+		const { section } = openPicker(images, null);
+
+		button(section, 'Show 3 more').fire('click');
+
+		expect(fakeFocus.active?.attrs['aria-label']).toBe(`Use Art ${PAGE_SIZE} as the cover`);
+		expect(fakeFocus.active?.isIn(section)).toBe(true);
 	});
 
 	it('shows 50 pictures, then the rest after "Show N more", keeping one grid', () => {
