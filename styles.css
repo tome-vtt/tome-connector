@@ -763,12 +763,30 @@ button.tome-connector-icon-btn svg {
 		width: 100%;
 	}
 
-	.tome-connector-image-viewer-hint,
-	.tome-connector-image-viewer-stage button.tome-connector-icon-btn {
+	.tome-connector-image-viewer-hint {
 		display: none;
 	}
 
 	.tome-connector-image-viewer-stage {
-		grid-template-columns: 1fr;
+		grid-template-columns: 1fr 1fr;
+	}
+
+	.tome-connector-image-viewer-frame {
+		grid-row: 1;
+		grid-column: 1 / -1;
+	}
+
+	/*
+	 * A phone has no arrow keys, so Previous and Next stay, on a row below the picture.
+	 * A recorded departure from the approved demo, which hid them here (Bart, TC-S88-T1).
+	 */
+	.tome-connector-image-viewer-stage button.tome-connector-icon-btn {
+		grid-row: 2;
+		width: 56px;
+		height: 44px;
+	}
+
+	.tome-connector-image-viewer-stage button.tome-connector-icon-btn:last-child {
+		justify-self: end;
 	}
 }
