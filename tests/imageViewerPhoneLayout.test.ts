@@ -46,6 +46,7 @@ describe('large picture view at phone width', () => {
 
 	it('places the Previous and Next buttons on a row below the picture', () => {
 		expect(declarationsFor(FRAME)).toMatch(/grid-row\s*:\s*1\b/);
+		expect(declarationsFor(FRAME)).toMatch(/grid-column\s*:\s*1\s*\/\s*-1\b/);
 		expect(declarationsFor(STAGE_BUTTON)).toMatch(/grid-row\s*:\s*2\b/);
 	});
 

@@ -754,7 +754,7 @@ button.tome-connector-icon-btn svg {
 		padding-left: 4px;
 	}
 
-	/* Too narrow for the side buttons and the hint: the picture takes the width, the control its own line. */
+	/* Too narrow for side buttons and the hint: the picture takes the width, the buttons and the control their own lines. */
 	.tome-connector-image-viewer-foot {
 		flex-wrap: wrap;
 	}
@@ -774,6 +774,11 @@ button.tome-connector-icon-btn svg {
 	.tome-connector-image-viewer-frame {
 		grid-row: 1;
 		grid-column: 1 / -1;
+	}
+
+	/* Leaves room for the button row below the picture. */
+	.tome-connector-image-viewer-frame img {
+		max-height: max(160px, calc(100vh - 352px));
 	}
 
 	/*
