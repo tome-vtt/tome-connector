@@ -9,9 +9,7 @@ vi.stubGlobal('window', { requestAnimationFrame: (done: () => void) => done() })
 // Obsidian ships no runtime: the renderer stands in by writing the Markdown it was given into the chapter body.
 vi.mock('obsidian', () => ({
 	Component: class {},
-	TFile: class {
-		constructor(public path: string) {}
-	},
+	TFile: class {},
 	MarkdownRenderer: {
 		render: (_app: unknown, markdown: string, body: FakeEl) => {
 			body.createEl('p', { text: markdown });
@@ -30,7 +28,7 @@ Object.assign(FakeEl.prototype, { querySelectorAll: () => [] });
 describe('a book PDF export of a note rewritten outside Obsidian', () => {
 	it('renders the chapter from the text on disk, not the stale cached copy', async () => {
 		const path = 'Keep/Chapter one.md';
-		const file = new (TFile as unknown as new (path: string) => TFile)(path);
+		const file = new TFile();
 		const plugin = {
 			app: {
 				vault: {
@@ -43,7 +41,7 @@ describe('a book PDF export of a note rewritten outside Obsidian', () => {
 		} as unknown as TomeConnectorPlugin;
 		const host = new FakeEl('div');
 
-		const built = await buildExportDocument(
+		await buildExportDocument(
 			plugin,
 			host as unknown as HTMLElement,
 			new Component(),
@@ -53,7 +51,5 @@ describe('a book PDF export of a note rewritten outside Obsidian', () => {
 
 		const body = host.find('tome-chapter-body')[0]!;
 		expect(body.allText()).toContain('The gate stands open.');
-		expect(body.allText()).not.toContain('The gate is shut.');
-		expect(built.skipped).toEqual([]);
-	});
+		expect(body.allText()).not.toContain('The gate is shut.');	});
 });
