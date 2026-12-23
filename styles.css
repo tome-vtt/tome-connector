@@ -769,16 +769,21 @@ button.tome-connector-icon-btn svg {
 
 	.tome-connector-image-viewer-stage {
 		grid-template-columns: 1fr 1fr;
+		/* The picture takes the spare height; the button row is only as tall as its buttons. */
+		grid-template-rows: 1fr auto;
 	}
 
 	.tome-connector-image-viewer-frame {
 		grid-row: 1;
 		grid-column: 1 / -1;
+		min-height: 160px;
 	}
 
-	/* Leaves room for the button row below the picture. */
+	/* Fills its row and never stretches it, so a tall picture cannot push the button row down. */
 	.tome-connector-image-viewer-frame img {
-		max-height: max(160px, calc(100vh - 352px));
+		position: absolute;
+		inset: 0;
+		max-height: 100%;
 	}
 
 	/*

@@ -8,8 +8,11 @@ import { describe, expect, it } from 'vitest';
  * a recorded departure from the approved demo, which hid them).
  */
 
+const STAGE = '.tome-connector-image-viewer-stage';
 const STAGE_BUTTON = '.tome-connector-image-viewer-stage button.tome-connector-icon-btn';
+const NEXT_BUTTON = `${STAGE_BUTTON}:last-child`;
 const FRAME = '.tome-connector-image-viewer-frame';
+const PICTURE = `${FRAME} img`;
 
 /** The rules inside `styles.css`'s `@media (max-width: 560px)` block, as selector → declarations. */
 function phoneRules(): { selectors: string[]; body: string }[] {
@@ -50,8 +53,31 @@ describe('large picture view at phone width', () => {
 		expect(declarationsFor(STAGE_BUTTON)).toMatch(/grid-row\s*:\s*2\b/);
 	});
 
-	it('gives the buttons a touch target at least 44px high', () => {
+	it('gives the picture the spare height and the button row only its own', () => {
+		expect(declarationsFor(STAGE)).toMatch(/grid-template-rows\s*:\s*1fr\s+auto\s*;/);
+	});
+
+	it('fits the picture to its own row, leaving room for the button row', () => {
+		// Out of flow, so a tall picture cannot stretch its row and push the buttons down.
+		expect(declarationsFor(PICTURE)).toMatch(/position\s*:\s*absolute\s*;/);
+		expect(declarationsFor(PICTURE)).toMatch(/inset\s*:\s*0\s*;/);
+		// The height of its row, never a share of the window that ignores the buttons.
+		expect(declarationsFor(PICTURE)).toMatch(/max-height\s*:\s*100%\s*;/);
+	});
+
+	it('keeps the picture at least 160px high in a short window', () => {
+		const minHeight = /(?:^|;)\s*min-height\s*:\s*(\d+)px/.exec(declarationsFor(FRAME));
+		expect(Number(minHeight?.[1] ?? 0)).toBeGreaterThanOrEqual(160);
+	});
+
+	it('keeps Next at the right edge', () => {
+		expect(declarationsFor(NEXT_BUTTON)).toMatch(/justify-self\s*:\s*end\s*;/);
+	});
+
+	it('gives the buttons a touch target at least 44px wide and high', () => {
+		const width = /(?:^|;)\s*width\s*:\s*(\d+)px/.exec(declarationsFor(STAGE_BUTTON));
 		const height = /(?:^|;)\s*height\s*:\s*(\d+)px/.exec(declarationsFor(STAGE_BUTTON));
+		expect(Number(width?.[1] ?? 0)).toBeGreaterThanOrEqual(44);
 		expect(Number(height?.[1] ?? 0)).toBeGreaterThanOrEqual(44);
 	});
 });
