@@ -754,7 +754,7 @@ button.tome-connector-icon-btn svg {
 		padding-left: 4px;
 	}
 
-	/* Too narrow for the side buttons and the hint: the picture takes the width, the control its own line. */
+	/* Too narrow for side buttons and the hint: the picture takes the width, the buttons and the control their own lines. */
 	.tome-connector-image-viewer-foot {
 		flex-wrap: wrap;
 	}
@@ -763,12 +763,40 @@ button.tome-connector-icon-btn svg {
 		width: 100%;
 	}
 
-	.tome-connector-image-viewer-hint,
-	.tome-connector-image-viewer-stage button.tome-connector-icon-btn {
+	.tome-connector-image-viewer-hint {
 		display: none;
 	}
 
 	.tome-connector-image-viewer-stage {
-		grid-template-columns: 1fr;
+		grid-template-columns: 1fr 1fr;
+		/* The picture takes the spare height; the button row is only as tall as its buttons. */
+		grid-template-rows: 1fr auto;
+	}
+
+	.tome-connector-image-viewer-frame {
+		grid-row: 1;
+		grid-column: 1 / -1;
+		min-height: 160px;
+	}
+
+	/* Fills its row and never stretches it, so a tall picture cannot push the button row down. */
+	.tome-connector-image-viewer-frame img {
+		position: absolute;
+		inset: 0;
+		max-height: 100%;
+	}
+
+	/*
+	 * A phone has no arrow keys, so Previous and Next stay, on a row below the picture.
+	 * A recorded departure from the approved demo, which hid them here (Bart, TC-S88-T1).
+	 */
+	.tome-connector-image-viewer-stage button.tome-connector-icon-btn {
+		grid-row: 2;
+		width: 56px;
+		height: 44px;
+	}
+
+	.tome-connector-image-viewer-stage button.tome-connector-icon-btn:last-child {
+		justify-self: end;
 	}
 }

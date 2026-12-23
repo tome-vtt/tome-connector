@@ -1,6 +1,6 @@
 {
 	"name": "tome-connector",
-	"version": "1.7.1",
+	"version": "1.7.3",
 	"description": "Send note content from Obsidian to a Tome server via a configurable HTTP endpoint.",
 	"main": "main.js",
 	"type": "module",
@@ -19,9 +19,9 @@
 	"license": "MIT",
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",
-		"@types/node": "^26.6.11",
+		"@types/node": "^26.6.12",
 		"esbuild": "0.28.2",
-		"eslint": "^10.16.0",
+		"eslint": "^10.17.0",
 		"eslint-plugin-obsidianmd": "^0.4.2",
 		"globals": "^17.15.0",
 		"jiti": "^2.7.0",
