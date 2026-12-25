@@ -13,7 +13,7 @@ import { inMemorySendPorts } from './fixtures/inMemorySendPorts';
  */
 
 const shown = { texts: [] as string[], buttons: new Map<string, () => void>() };
-const vault = inMemorySendPorts();
+let vault = inMemorySendPorts();
 
 vi.mock('obsidian', () => {
 	const element = (): Record<string, unknown> => {
@@ -120,18 +120,38 @@ describe('the send confirm dialog', () => {
 	});
 });
 
-describe('the results dialog', () => {
-	it('lists a send whose id could not be written as sent, not under "Not sent"', async () => {
-		vault.ports.setFrontmatter = () => Promise.reject(new Error('note was moved'));
-		shown.buttons.clear();
+/** Presses Send for the whole vault and returns the results dialog's text. */
+async function resultsText(): Promise<string[]> {
+	shown.buttons.clear();
+	const run = runVaultSync(plugin, { kind: 'vault' });
+	await vi.waitFor(() => expect(shown.buttons.has('Send')).toBe(true));
+	shown.buttons.get('Send')?.();
+	await run;
+	return shown.texts;
+}
 
-		const run = runVaultSync(plugin, { kind: 'vault' });
-		await vi.waitFor(() => expect(shown.buttons.has('Send')).toBe(true));
-		shown.buttons.get('Send')?.();
-		await run;
+describe('the results dialog', () => {
+	it('lists a refused item under "Not sent"', async () => {
+		vault = inMemorySendPorts();
+		vault.ports.postJson = () =>
+			Promise.resolve({ ok: false, status: 400, id: null, message: 'Plan limit', retryable: false });
+
+		expect(await resultsText()).toEqual([
+			'0 sent to Campaign, 1 failed',
+			'Not sent',
+			'Goblin (Bestiary/Goblin.md) — Plan limit',
+			'Close',
+		]);
+	});
+
+	it('lists a send whose id could not be written as sent, not under "Not sent"', async () => {
+		vault = inMemorySendPorts();
+		vault.ports.setFrontmatter = () => Promise.reject(new Error('note was moved'));
+
+		const texts = await resultsText();
 
 		expect(vault.sent).toHaveLength(1);
-		expect(shown.texts).toEqual([
+		expect(texts).toEqual([
 			'1 sent to Campaign, 1 without its id written to the note',
 			'Sent, but the id was not written',
 			'Goblin (Bestiary/Goblin.md) — Sent to Tome, but its id could not be written to Bestiary/Goblin.md: note was moved',

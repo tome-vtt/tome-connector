@@ -239,4 +239,17 @@ describe('sendSendables', () => {
 		]);
 		expect(describeReport(report, 'Test 2')).toBe('2 sent to Test 2, 1 without its id written to the note');
 	});
+
+	it('still counts a replaced item as replaced when its id write fails', async () => {
+		const { ports } = portsOverNotes();
+		const post = ports.postJson.bind(ports);
+		ports.postJson = async (target, payload) => ({ ...(await post(target, payload)), replaced: true });
+		ports.editNote = () => Promise.reject(new Error('note is locked'));
+
+		const report = await sendSendables({ sendables: await scan(), ports, destination: DESTINATION, sleep });
+
+		expect(describeReport(report, 'Test 2')).toBe(
+			'2 sent to Test 2, 2 replaced an existing item of the same name, 2 without its id written to the note',
+		);
+	});
 });
