@@ -25,11 +25,10 @@ import { creatureLabel, type Sendable, type SendableKind, type SendableParse } f
 import { mapToNpcPayload, type NpcPayload } from './recognizers/statblockCreature';
 import { TOME_ROUTES, type TomeRoute } from './routes';
 import { embedImages, type TomeImageKind } from './tomeImageDownscale';
-import type { SendResult, TomeTarget } from './tomeHttp';
+import { IdWriteBackError, type SendResult, type TomeTarget } from './tomeHttp';
 import { existingTomeId, writeTomeIdIntoNote, type TomeBlockKind } from './tomeIdWriteBack';
 import { stripMarkdown } from './tomeMarkdownSanitizer';
 import { parsePcSheet } from './tomePcSheetParser';
-import { describeError } from './shared';
 
 export interface SendPorts {
 	/**
@@ -248,12 +247,11 @@ export interface SourceBlock {
 }
 
 /** The failure every id write-back reports: the thing is in Tome by now, so say so, or a retry looks like the fix. */
-async function writeIdBack(path: string, write: () => Promise<void>): Promise<void> {
+async function writeIdBack(result: SendResult, path: string, write: () => Promise<void>): Promise<void> {
 	try {
 		await write();
 	} catch (error) {
-		const reason = describeError(error);
-		throw new Error(`Sent to Tome, but its id could not be written to ${path}: ${reason}`);
+		throw new IdWriteBackError(result, path, error);
 	}
 }
 
@@ -271,7 +269,7 @@ export async function sendBlockToTome(
 	const result = await sendToTome(ports, sendable, destination);
 	if (!result.ok || result.id === null) return result;
 	const { id } = result;
-	await writeIdBack(sendable.path, () =>
+	await writeIdBack(result, sendable.path, () =>
 		ports.editNote(sendable.path, (content) => {
 			const lines = block.lines(content);
 			return lines ? writeTomeIdIntoNote(content, lines.lineStart, lines.lineEnd, block.kind, id) : content;
@@ -299,7 +297,7 @@ export async function sendScannedToTome(
 	}
 	const result = await sendToTome(ports, sendable, destination);
 	if (sendable.kind !== 'creature' || !result.ok || result.id === null) return result;
-	await writeIdBack(path, () => ports.setFrontmatter(path, 'tome_id', result.id as string));
+	await writeIdBack(result, path, () => ports.setFrontmatter(path, 'tome_id', result.id as string));
 	return result;
 }
 
@@ -338,7 +336,7 @@ export async function sendCharacterToTome(
 		JSON.stringify(await characterBody(ports, note)),
 	);
 	if (!result.ok || result.id === null) return result;
-	await writeIdBack(path, () => ports.setFrontmatter(path, request.frontmatterKey, result.id as string));
+	await writeIdBack(result, path, () => ports.setFrontmatter(path, request.frontmatterKey, result.id as string));
 	return result;
 }
 

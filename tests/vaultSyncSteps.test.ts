@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { Sendable } from '../src/recognizers/noteScan';
 import type { NoteSource } from '../src/scopeReader';
-import { runBulkSend, THROTTLE_MS } from '../src/bulkSend';
+import { describeReport, runBulkSend, THROTTLE_MS } from '../src/bulkSend';
 import { sendScannedToTome, type Destination, type SendPorts } from '../src/sendModule';
 import { scanScope } from '../src/vaultSyncSteps';
 import { inMemorySendPorts } from './fixtures/inMemorySendPorts';
@@ -217,5 +217,26 @@ describe('sendSendables', () => {
 		expect(report.failed[0]).toMatchObject({ reason: 'unresolvable', attempts: 0 });
 		expect(report.failed[0]?.message).toMatch(/Fantasy Statblocks/);
 		expect(report.sent).toHaveLength(2);
+	});
+
+	it('counts an item that reached Tome as sent when only its id write fails, and sends it once', async () => {
+		const { ports, sent, notes: written } = portsOverNotes();
+		const sendables = await scan();
+		delete (written as Record<string, unknown>)['Bestiary/Goblin.md'];
+
+		const report = await sendSendables({ sendables, ports, destination: DESTINATION, sleep });
+
+		expect(sent).toHaveLength(2);
+		expect(report.failed).toEqual([]);
+		expect(report.sent).toMatchObject([
+			{
+				ok: true,
+				id: 'id-1',
+				attempts: 1,
+				message: 'Sent to Tome, but its id could not be written to Bestiary/Goblin.md: No note at Bestiary/Goblin.md',
+			},
+			{ ok: true, id: 'id-2', message: null },
+		]);
+		expect(describeReport(report, 'Test 2')).toBe('2 sent to Test 2, 1 without its id written to the note');
 	});
 });
