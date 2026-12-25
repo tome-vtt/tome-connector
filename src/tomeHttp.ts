@@ -72,6 +72,17 @@ export interface SendResult {
 	retryAfterSeconds?: number;
 }
 
+/** Thrown when a send landed but its id could not be written into the note; `result` is what Tome answered. */
+export class IdWriteBackError extends Error {
+	constructor(
+		readonly result: SendResult,
+		path: string,
+		cause: unknown,
+	) {
+		super(`Sent to Tome, but its id could not be written to ${path}: ${describeError(cause)}`);
+	}
+}
+
 /** A request whose answer the caller reads as JSON: the parsed body, or why there is none. */
 export type JsonResult<T> = { ok: true; value: T } | { ok: false; message: string };
 
