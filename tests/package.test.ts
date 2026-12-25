@@ -333,6 +333,40 @@ describe('assemblePackage', () => {
 		]);
 	});
 
+	/** Tome has these three properties too, so a weapon that carries them must point at each. */
+	it('sends the light, loading and two-handed properties', () => {
+		const crossbow = note(
+			'CLI/items/twin-crossbow-tdcsr.md',
+			'json5e-item',
+			"# Twin Crossbow\n*Martial weapon*\n\n- **Damage**: 1d6 piercing\n- **Properties**: [Light](rules/item-properties.md#Light), [Loading](rules/item-properties.md#Loading), [Two-Handed](rules/item-properties.md#Two-Handed)\n- **Cost**: 75 gp\n\n*Source: Tal'Dorei Campaign Setting Reborn p. 7*",
+			['ttrpg-cli/item/rarity/none'],
+		);
+
+		const [weapon] = assemblePackage([crossbow], 'k').package.weapons;
+
+		expect(weapon?.properties).toEqual([
+			{ property: 'srd-2024_light-wp', detail: null },
+			{ property: 'srd-2024_loading-wp', detail: null },
+			{ property: 'srd-2024_two-handed-wp', detail: null },
+		]);
+	});
+
+	/** A spiked shield is both; it is filed as a weapon and keeps both sets of stats. */
+	it('files a note with both damage and an armour class as a weapon', () => {
+		const shield = note(
+			'CLI/items/spiked-shield-tdcsr.md',
+			'json5e-item',
+			"# Spiked Shield\n*Martial weapon*\n\n- **Armor Class**: 2\n- **Damage**: 1d4 piercing\n- **Cost**: 15 gp\n\n*Source: Tal'Dorei Campaign Setting Reborn p. 8*",
+			['ttrpg-cli/item/rarity/none'],
+		);
+
+		const [item] = assemblePackage([shield], 'k').package.items;
+
+		expect(item?.category).toBe('weapon');
+		expect(item?.weapon).toBe('spiked-shield-tdcsr');
+		expect(item?.armor).toBe('spiked-shield-tdcsr');
+	});
+
 	/** A field left blank is read as blank, never as the number on the line after it. */
 	it('does not read a blank strength line from the next line', () => {
 		const plate = note(
@@ -409,6 +443,21 @@ describe('assemblePackage', () => {
 
 		expect(withNoise.failed).toEqual([]);
 		expect(withNoise.counts.species).toBe(1);
+	});
+
+	/** Nor is a person's own note a compendium entry for using a tag the converter also writes. */
+	it('ignores hand-written notes with common type tags', () => {
+		const ownNotes = assemblePackage(
+			[
+				{ path: 'Prep/goblin.md', content: '# Goblin', frontmatter: { tags: ['monster/goblin'] } },
+				{ path: 'Prep/my-school.md', content: '# My School', frontmatter: { tags: ['subclass/wizard/my-school'] } },
+			],
+			'k',
+		);
+
+		expect(ownNotes.unsupported).toEqual({});
+		expect(ownNotes.failed).toEqual([]);
+		expect(isEmpty(ownNotes)).toBe(true);
 	});
 
 	/** And an index note is a listing, not a thing that failed to parse. */

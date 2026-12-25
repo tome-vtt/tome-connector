@@ -103,6 +103,29 @@ describe('cliNoteType', () => {
 		}
 	});
 
+	/** A person tags their own notes `monster/goblin` too; that alone does not make one a converted note. */
+	it.each([
+		['monster/goblin'],
+		['monster/legendary-group'],
+		['object/lamp'],
+		['vehicle/ship'],
+		['optional-feature/ei'],
+		['subclass/wizard/my-school'],
+	])('is null for a hand-written note tagged only %s', (tag) => {
+		expect(cliNoteType({ tags: [tag] })).toBeNull();
+		expect(cliNoteType({ cssclasses: ['my-notes'], tags: [tag, 'homebrew'] })).toBeNull();
+	});
+
+	/** Any one sign of the converter is enough for the tag to name the type. */
+	it.each([
+		['a converter class', { cssclasses: ['json5e-note'], tags: ['monster/type/fey'] }],
+		['a source tag', { tags: ['compendium/src/5e/xmm', 'monster/type/fey'] }],
+		['a source tag under a custom prefix', { tags: ['5e/compendium/src/5e/xmm', '5e/monster/type/fey'] }],
+		['the ttrpg-cli/ prefix', { tags: ['ttrpg-cli/monster/type/fey'] }],
+	])('reads a type tag beside %s', (_sign, frontmatter) => {
+		expect(cliNoteType(frontmatter)).toBe('creature');
+	});
+
 	/** An older vault still reads correctly, which is why the stale class stays mapped. */
 	it('still reads a creature from an older vault', () => {
 		expect(cliNoteType({ cssclasses: ['json5e-monster'] })).toBe('creature');
