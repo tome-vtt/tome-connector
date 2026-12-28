@@ -10,7 +10,7 @@
  */
 
 import { describeError } from './shared';
-import { sentTo } from './tomeHttp';
+import { IdWriteBackError, sentTo } from './tomeHttp';
 
 /**
  * Milliseconds between items, for every bulk run: the vault sync and the
@@ -52,6 +52,7 @@ export interface BulkOutcome<T> {
 	item: BulkItem<T>;
 	ok: boolean;
 	id: string | null;
+	/** Why it failed; on a sent item, why its id could not be written into the note, else null. */
 	message: string | null;
 	/** True when the send replaced an existing item of the same name. */
 	replaced?: boolean;
@@ -82,7 +83,8 @@ export interface BulkSendOptions<T> {
 	/**
 	 * Turns one item into a sent result. Throwing means the item could not be
 	 * turned into a payload at all - a missing image, a bestiary reference with no
-	 * bestiary - which is a permanent failure for that item and not a retry.
+	 * bestiary - which is a permanent failure for that item and not a retry. The
+	 * exception is {@link IdWriteBackError}: that item was sent, and counts as sent.
 	 */
 	send: (item: BulkItem<T>) => Promise<AttemptResult>;
 	/** Injected so tests do not wait. */
@@ -162,35 +164,28 @@ async function sendOne<T>(
 		attempts += 1;
 
 		let result: AttemptResult;
+		let idProblem: string | null = null;
 		try {
 			result = await settings.send(item);
 		} catch (error) {
-			// The item never became a payload. Retrying cannot help: the image is
-			// still missing, the bestiary is still absent.
-			return {
-				item,
-				ok: false,
-				id: null,
-				message: describeError(error),
-				reason: 'unresolvable',
-				attempts: attempts - 1,
-			};
+			// A throw is one of two things. Either the send landed and only its id could
+			// not be written into the note: the item is in Tome, so it counts as sent and
+			// carries the problem. Or the item never became a payload, and retrying cannot
+			// help: the image is still missing, the bestiary is still absent.
+			if (!(error instanceof IdWriteBackError)) {
+				return failedOutcome(item, 'unresolvable', describeError(error), attempts - 1);
+			}
+			result = error.result;
+			idProblem = error.message;
 		}
 
 		if (result.ok) {
-			return { item, ok: true, id: result.id, message: null, attempts, ...(result.replaced ? { replaced: true } : {}) };
+			return { item, ok: true, id: result.id, message: idProblem, attempts, ...(result.replaced ? { replaced: true } : {}) };
 		}
 
 		last = result;
 		if (!result.retryable) {
-			return {
-				item,
-				ok: false,
-				id: null,
-				message: result.message,
-				reason: 'refused',
-				attempts,
-			};
+			return failedOutcome(item, 'refused', result.message, attempts);
 		}
 
 		if (attempts < settings.maxAttempts) {
@@ -198,14 +193,21 @@ async function sendOne<T>(
 		}
 	}
 
-	return {
-		item,
-		ok: false,
-		id: null,
-		message: last?.message ?? null,
-		reason: 'exhausted',
-		attempts,
-	};
+	return failedOutcome(item, 'exhausted', last?.message ?? null, attempts);
+}
+
+function failedOutcome<T>(
+	item: BulkItem<T>,
+	reason: FailureReason,
+	message: string | null,
+	attempts: number,
+): BulkOutcome<T> {
+	return { item, ok: false, id: null, message, reason, attempts };
+}
+
+/** The items that reached Tome but whose id could not be written into their note. */
+export function sentWithoutId<T>(report: BulkReport<T>): BulkOutcome<T>[] {
+	return report.sent.filter((outcome) => outcome.message);
 }
 
 /** One line summarising a finished run to `where`: the results dialog's title. */
@@ -213,6 +215,8 @@ export function describeReport<T>(report: BulkReport<T>, where: string): string 
 	const parts = [sentTo(`${report.sent.length}`, where)];
 	const replaced = report.sent.filter((outcome) => outcome.replaced).length;
 	if (replaced > 0) parts.push(`${replaced} replaced an existing item of the same name`);
+	const withoutId = sentWithoutId(report).length;
+	if (withoutId > 0) parts.push(`${withoutId} without its id written to the note`);
 	if (report.failed.length > 0) parts.push(`${report.failed.length} failed`);
 	if (report.cancelled) parts.push('stopped early');
 	return parts.join(', ');

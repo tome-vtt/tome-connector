@@ -2,20 +2,24 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type TomeConnectorPlugin from '../src/main';
 import type { SyncScope } from '../src/scopeReader';
+import { inMemorySendPorts } from './fixtures/inMemorySendPorts';
 
 /**
- * The "Send to Tome" confirm dialog's wording, for a folder and for one note.
+ * The "Send to Tome" confirm dialog's wording, for a folder and for one note, and the
+ * results dialog's for a send whose id could not be written back.
  *
  * `obsidian` is replaced by a `Modal` that records its text and its buttons; the
  * campaign list and the scan are stubbed, since only the wording is under test.
  */
 
 const shown = { texts: [] as string[], buttons: new Map<string, () => void>() };
+let vault = inMemorySendPorts();
 
 vi.mock('obsidian', () => {
 	const element = (): Record<string, unknown> => {
 		const el: Record<string, unknown> = {
 			empty: () => undefined,
+			setText: () => undefined,
 			createDiv: () => el,
 			createEl: (_tag: string, info?: { text?: string }) => {
 				if (info?.text !== undefined) shown.texts.push(info.text);
@@ -56,18 +60,36 @@ vi.mock('../src/tomeProgressNotice', () => ({
 vi.mock('../src/tomeCampaigns', () => ({
 	loadCampaignChoice: () => Promise.resolve({ campaigns: [{ id: 'c1', name: 'Campaign' }], campaignId: 'c1' }),
 	renderCampaignSelector: () => undefined,
+	rememberCampaign: () => Promise.resolve(),
+	chosenCampaign: () => ({ id: 'c1', name: 'Campaign' }),
 }));
 vi.mock('../src/vaultNotes', () => ({ vaultNotes: () => ({}) }));
-vi.mock('../src/obsidianSendPorts', () => ({ obsidianSendPorts: () => ({}) }));
-vi.mock('../src/tomeConnectorSettings', () => ({ getApiKey: () => '' }));
+vi.mock('../src/obsidianSendPorts', () => ({ obsidianSendPorts: () => vault.ports }));
+vi.mock('../src/tomeConnectorSettings', () => ({ getApiKey: () => 'key' }));
 vi.mock('../src/vaultSyncSteps', () => ({
 	scanScope: () =>
-		Promise.resolve({ sendables: [{ kind: 'creature', label: 'Goblin', path: 'Bestiary/Goblin.md' }], warnings: [] }),
+		Promise.resolve({
+			sendables: [
+				{
+					kind: 'creature',
+					label: 'Goblin',
+					path: 'Bestiary/Goblin.md',
+					block: { name: 'Goblin', stats: [8, 14, 10, 10, 8, 8] },
+				},
+			],
+			warnings: [],
+		}),
 }));
+
+// Obsidian's global, which the send reads even when it has nothing to wait for.
+vi.stubGlobal('sleep', () => Promise.resolve());
 
 const { runVaultSync } = await import('../src/syncVaultToTome');
 
-const plugin = { app: {}, settings: {} } as unknown as TomeConnectorPlugin;
+const plugin = {
+	app: {},
+	settings: { baseUrl: 'https://tome.example.com/' },
+} as unknown as TomeConnectorPlugin;
 
 /** Opens the dialog for `scope`, returns its text, and cancels it. */
 async function dialogText(scope: SyncScope): Promise<string> {
@@ -95,5 +117,45 @@ describe('the send confirm dialog', () => {
 
 		expect(text).toContain('Found 1 creature in "Goblin".');
 		expect(text).not.toContain('large folder');
+	});
+});
+
+/** Presses Send for the whole vault and returns the results dialog's text. */
+async function resultsText(): Promise<string[]> {
+	shown.buttons.clear();
+	const run = runVaultSync(plugin, { kind: 'vault' });
+	await vi.waitFor(() => expect(shown.buttons.has('Send')).toBe(true));
+	shown.buttons.get('Send')?.();
+	await run;
+	return shown.texts;
+}
+
+describe('the results dialog', () => {
+	it('lists a refused item under "Not sent"', async () => {
+		vault = inMemorySendPorts();
+		vault.ports.postJson = () =>
+			Promise.resolve({ ok: false, status: 400, id: null, message: 'Plan limit', retryable: false });
+
+		expect(await resultsText()).toEqual([
+			'0 sent to Campaign, 1 failed',
+			'Not sent',
+			'Goblin (Bestiary/Goblin.md) — Plan limit',
+			'Close',
+		]);
+	});
+
+	it('lists a send whose id could not be written as sent, not under "Not sent"', async () => {
+		vault = inMemorySendPorts();
+		vault.ports.setFrontmatter = () => Promise.reject(new Error('note was moved'));
+
+		const texts = await resultsText();
+
+		expect(vault.sent).toHaveLength(1);
+		expect(texts).toEqual([
+			'1 sent to Campaign, 1 without its id written to the note',
+			'Sent, but the id was not written',
+			'Goblin (Bestiary/Goblin.md) — Sent to Tome, but its id could not be written to Bestiary/Goblin.md: note was moved',
+			'Close',
+		]);
 	});
 });

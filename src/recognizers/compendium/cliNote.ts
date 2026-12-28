@@ -96,13 +96,27 @@ export function asStrings(value: unknown): string[] {
 }
 
 /**
+ * Whether a note carries a sign that the converter wrote it: a `json5e-` class, a
+ * `compendium/` tag, or the usual `ttrpg-cli/` prefix. A bare `monster/goblin` is
+ * not one, since people tag their own notes that way.
+ */
+function isConverted(tags: string[], classes: string[]): boolean {
+	return (
+		classes.some((cssClass) => cssClass.startsWith('json5e-')) ||
+		tags.some((tag) => tag.startsWith('ttrpg-cli/')) ||
+		cliTags(tags).some((tag) => tag.startsWith('compendium/'))
+	);
+}
+
+/**
  * The note's type, or null when it is not a compendium entry.
  *
  * **Tags first, then `cssclasses`.** The class is the more obvious signal and the
  * less durable one: it drew no distinction between a feat and an eldritch
  * invocation or between a class and its subclass, and a CLI upgrade then moved
  * every creature onto the class a siege weapon already used. The tags said the
- * same thing throughout. See {@link BY_TAG_PREFIX}.
+ * same thing throughout. See {@link BY_TAG_PREFIX}. A tag counts only on a note the
+ * converter wrote: see {@link isConverted}.
  *
  * The class still decides for the six types no tag names - species, background,
  * feat, spell, item, class - and still catches an older vault whose creatures are
@@ -111,8 +125,9 @@ export function asStrings(value: unknown): string[] {
 export function cliNoteType(frontmatter: Record<string, unknown> | null): CliNoteType | null {
 	if (frontmatter === null) return null;
 
-	const tags = cliTags(frontmatter['tags']);
 	const classes = asStrings(frontmatter['cssclasses']);
+	if (!isConverted(asStrings(frontmatter['tags']), classes)) return null;
+	const tags = cliTags(frontmatter['tags']);
 
 	// An index is an index whatever else it claims to be, and it is the one type
 	// with no tag of its own.

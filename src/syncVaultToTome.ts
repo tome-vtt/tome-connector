@@ -2,7 +2,7 @@ import { Modal, Notice, parseYaml } from 'obsidian';
 import type { App } from 'obsidian';
 
 import type TomeConnectorPlugin from './main';
-import { describeReport, runBulkSend, THROTTLE_MS, type BulkReport } from './bulkSend';
+import { describeReport, runBulkSend, sentWithoutId, THROTTLE_MS, type BulkOutcome, type BulkReport } from './bulkSend';
 import { oneAtATime } from './oneAtATime';
 import { summarise, type ScanWarning, type Sendable, type SendableKind } from './recognizers/noteScan';
 import { obsidianSendPorts } from './obsidianSendPorts';
@@ -198,8 +198,8 @@ class SyncProgressModal extends Modal {
 }
 
 /**
- * The failures, and what the scan skipped or changed, so a run over hundreds of
- * notes says which ones need attention.
+ * The failures, the sends whose id could not be written, and what the scan skipped or
+ * changed, so a run over hundreds of notes says which ones need attention.
  */
 class SyncReportModal extends Modal {
 	constructor(
@@ -216,15 +216,8 @@ class SyncReportModal extends Modal {
 		contentEl.empty();
 		contentEl.createEl('h3', { text: describeReport(this.report, this.campaignName) });
 
-		if (this.report.failed.length > 0) {
-			contentEl.createEl('h4', { text: 'Not sent' });
-			const list = contentEl.createEl('ul', { cls: 'tome-connector-sync-failures' });
-			for (const failure of this.report.failed) {
-				list.createEl('li', {
-					text: `${failure.item.label} (${failure.item.path}) — ${failure.message ?? failure.reason ?? 'unknown error'}`,
-				});
-			}
-		}
+		this.addOutcomes('Not sent', this.report.failed);
+		this.addOutcomes('Sent, but the id was not written', sentWithoutId(this.report));
 		renderWarnings(contentEl, this.warnings);
 
 		contentEl
@@ -233,19 +226,23 @@ class SyncReportModal extends Modal {
 			.addEventListener('click', () => this.close());
 	}
 
+	private addOutcomes(heading: string, outcomes: BulkOutcome<Sendable>[]): void {
+		if (outcomes.length === 0) return;
+		this.contentEl.createEl('h4', { text: heading });
+		const list = this.contentEl.createEl('ul', { cls: 'tome-connector-sync-failures' });
+		for (const { item, message, reason } of outcomes) {
+			list.createEl('li', { text: `${item.label} (${item.path}) — ${message ?? reason ?? 'unknown error'}` });
+		}
+	}
+
 	override onClose(): void {
 		this.contentEl.empty();
 	}
 }
 
 /**
- * Scans, asks, sends, reports.
- *
- * Ids are deliberately **not** written back into notes. The single-block buttons
- * do that because they know exactly which fence they came from and the file is
- * open in front of the user; doing it here would mean rewriting hundreds of files
- * a scan only read, and every one of these endpoints upserts on name or title
- * anyway, so a second run updates rather than duplicates.
+ * Scans, asks, sends, reports. Each send writes Tome's id back into its note
+ * ({@link sendScannedToTome}); one that lands but cannot is reported as sent, with the problem.
  */
 export const runVaultSync = oneAtATime(
 	async (plugin: TomeConnectorPlugin, scope: SyncScope): Promise<void> => {
